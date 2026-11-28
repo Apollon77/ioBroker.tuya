@@ -187,6 +187,9 @@ Send the log with reference to the generated GitHub issue to iobroker@fischer-ka
 * (@GermanBluefox) Fixed the proxy synchronization with http-mitm-proxy 1.x
 * (@GermanBluefox) Fixed the cloud relogin after too many polling errors
 * (@GermanBluefox) Fixed the retry of the infrared code request after a renewal of the cloud session
+* (@GermanBluefox) Fixed that the auto stop timer of a stopped proxy stopped the next started proxy too early
+* (@GermanBluefox) Fixed that `info.connection` stayed true on adapter stop when cloud polling was active
+* (@GermanBluefox) Fixed unhandled errors for MQTT messages without status and for failed device group polling
 
 ### 3.18.2 (2026-08-25)
 * (@Apollon77) Removes the http-mitm-proxy patching because no longer needed
