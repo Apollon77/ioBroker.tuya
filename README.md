@@ -190,6 +190,10 @@ Send the log with reference to the generated GitHub issue to iobroker@fischer-ka
 * (@GermanBluefox) Fixed that the auto stop timer of a stopped proxy stopped the next started proxy too early
 * (@GermanBluefox) Fixed that `info.connection` stayed true on adapter stop when cloud polling was active
 * (@GermanBluefox) Fixed unhandled errors for MQTT messages without status and for failed device group polling
+* (@GermanBluefox) Fixed additional cloud polling chains started by single value updates; `info.connection` could stay true without any connection
+* (@GermanBluefox) Fixed the hanging initialization or cloud sync when a device could not be initialized
+* (@GermanBluefox) Fixed that a failed cloud sync could answer a later sync request with a wrong result
+* (@GermanBluefox) Devices that are given up after too many connection errors are now tried again (after 5 minutes, then up to every hour), also without UDP broadcast
 
 ### 3.18.2 (2026-08-25)
 * (@Apollon77) Removes the http-mitm-proxy patching because no longer needed
