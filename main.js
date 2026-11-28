@@ -1605,7 +1605,7 @@ function startProxy(msg) {
         }
 
         // Create proxy server
-        proxyServer = mitm();
+        proxyServer = new mitm.Proxy();
 
         proxyServer.onRequest((ctx, callback) => {
             ctx.onResponse(function(ctx, callback) {
@@ -2354,7 +2354,7 @@ async function onMQTTMessage(message) {
 async function main() {
     setConnected(false);
 
-    mitm = require('http-mitm-proxy');
+    mitm = require('http-mitm-proxy'); // v1.x exports { Proxy } instead of a factory function
 
     if (adapter.config.cloudUsername && adapter.config.cloudPassword) {
         try {
