@@ -2035,10 +2035,7 @@ class TuyaAdapter extends utils.Adapter {
 
             if (this.config.cloudPollingWhenNotConnected) {
                 this.log.debug('Initialize App CLoud Device Polling for unconnected devices ...');
-                this.cloudPollingTimeout = this.setTimeout(() => {
-                    this.cloudPollingTimeout = null;
-                    void this.updateValuesFromCloud();
-                }, this.config.cloudPollingInterval * 1000);
+                this.scheduleCloudPolling();
             }
         } else {
             this.log.warn('App cloud connection failed. No sync possible');
@@ -2764,34 +2761,66 @@ class TuyaAdapter extends utils.Adapter {
         });
     }
 
+    /**
+     * Updates the values of one cloud group (location) once, e.g. shortly after a value was set via the cloud.
+     * This never starts the regular cloud polling.
+     *
+     * @param groupId the group, `undefined` if the group of the device is not known: then all groups with not connected devices are updated
+     * @param delay delay in ms
+     */
     private scheduleCloudGroupValueUpdate(groupId: number | string | undefined, delay: number): void {
-        // an unknown group is stored as "undefined" and then updates all groups - as in JS
+        if (!this.appCloudApi) {
+            // without cloud there is nothing to update
+            return;
+        }
         const key = String(groupId);
         if (this.cloudGroupPollingTimeouts[key]) {
             this.clearTimeout(this.cloudGroupPollingTimeouts[key]);
         }
-        this.cloudGroupPollingTimeouts[key] = this.setTimeout(() => void this.updateValuesFromCloud(groupId), delay);
+        this.cloudGroupPollingTimeouts[key] = this.setTimeout(() => {
+            this.cloudGroupPollingTimeouts[key] = null;
+            void this.updateValuesFromCloud({ groupId, onDemand: true });
+        }, delay);
     }
 
-    /** Schedules the next regular cloud polling */
+    /** Schedules the next regular cloud polling. There is only one regular polling chain at a time */
     private scheduleCloudPolling(): void {
+        if (this.cloudPollingTimeout) {
+            this.clearTimeout(this.cloudPollingTimeout);
+        }
         this.cloudPollingTimeout = this.setTimeout(() => {
             this.cloudPollingTimeout = null;
             void this.updateValuesFromCloud();
         }, this.config.cloudPollingInterval * 1000);
     }
 
+    /** Called when the regular cloud polling ends for good: `info.connection` must not show it anymore */
+    private stopCloudPolling(): void {
+        if (this.cloudPollingTimeout) {
+            this.clearTimeout(this.cloudPollingTimeout);
+            this.cloudPollingTimeout = null;
+        }
+        this.setConnected(this.connectedCount > 0);
+    }
+
     /**
      * Polls the devices that are not connected locally via the cloud
      *
-     * @param groupId only this group (no rescheduling), or `true` for `retry` (called after a relogin)
-     * @param retry if true, the polling is disabled if it fails again
+     * @param options what to poll
+     * @param options.groupId only this group, else all groups with not connected devices
+     * @param options.onDemand a single update (see `scheduleCloudGroupValueUpdate()`): no error counting and no rescheduling
+     * @param options.retry run after a relogin: the polling is disabled if it fails again
      */
-    private async updateValuesFromCloud(groupId?: number | string | boolean, retry = false): Promise<void> {
+    private async updateValuesFromCloud(
+        options: { groupId?: number | string; onDemand?: boolean; retry?: boolean } = {},
+    ): Promise<void> {
+        const { groupId, onDemand = false, retry = false } = options;
         if (this.cloudMqtt) {
             const differenceSinceLastMqttMessage = Date.now() - this.lastMqttMessage;
             if (differenceSinceLastMqttMessage <= this.config.cloudPollingInterval * 1000) {
-                this.scheduleCloudPolling();
+                if (!onDemand) {
+                    this.scheduleCloudPolling();
+                }
                 return;
             } else if (differenceSinceLastMqttMessage < 24 * 60 * 60 * 1000) {
                 this.log.debug(
@@ -2802,10 +2831,6 @@ class TuyaAdapter extends utils.Adapter {
                     `Use app cloud polling because last MQTT update was ${Math.floor(differenceSinceLastMqttMessage / (1000 * 60 * 60))} hours ago. Please check your Tuya IoT Cloud status that no service is expired.`,
                 );
             }
-        }
-        if (typeof groupId === 'boolean') {
-            retry = groupId;
-            groupId = undefined;
         }
         const groups: (number | string)[] = [];
         if (groupId === undefined) {
@@ -2826,7 +2851,9 @@ class TuyaAdapter extends utils.Adapter {
         }
         if (groups.length === 0) {
             this.log.debug('No devices to update from cloud');
-            this.scheduleCloudPolling();
+            if (!onDemand) {
+                this.scheduleCloudPolling();
+            }
             return;
         }
         let deviceList: TuyaDeviceData[] = [];
@@ -2864,7 +2891,7 @@ class TuyaAdapter extends utils.Adapter {
                 }
             }
         }
-        if (groupId !== undefined) {
+        if (onDemand) {
             return;
         }
         this.cloudPollingErrorCounter += errorsThisRun;
@@ -2872,6 +2899,7 @@ class TuyaAdapter extends utils.Adapter {
             this.log.error(
                 `Cloud polling failed ${errorsThisRun} times, even after a relogin. Disabling cloud polling.`,
             );
+            this.stopCloudPolling();
             return;
         }
         if (errorsThisRun === 0) {
@@ -2890,9 +2918,10 @@ class TuyaAdapter extends utils.Adapter {
                 this.config.appEndpoint,
             );
             if (this.appCloudApi) {
-                await this.updateValuesFromCloud(true);
+                await this.updateValuesFromCloud({ retry: true });
             } else {
                 this.log.error('Relogin failed, disabling cloud polling');
+                this.stopCloudPolling();
             }
             return;
         }
@@ -2962,6 +2991,7 @@ class TuyaAdapter extends utils.Adapter {
         }
         if (this.cloudPollingTimeout) {
             this.clearTimeout(this.cloudPollingTimeout);
+            this.cloudPollingTimeout = null;
         }
         return cloudMqtt;
     }
