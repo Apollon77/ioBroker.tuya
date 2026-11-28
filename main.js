@@ -2134,7 +2134,7 @@ async function updateValuesFromCloud(groupId, retry = false) {
     }
     if (cloudPollingErrorCounter > 10) {
         adapter.log.error('Too many errors while updating devices from cloud, try a relogin');
-        appCloudApi = await cloudLogin(adapter.config.username, adapter.config.password, adapter.config.region, adapter.config.appType, adapter.config.appDeviceId, adapter.config.appSessionId, adapter.config.appRegion, adapter.config.appEndpoint);
+        appCloudApi = await cloudLogin(adapter.config.cloudUsername, adapter.config.cloudPassword, adapter.config.region, adapter.config.appType, adapter.config.appDeviceId, adapter.config.appSessionId, adapter.config.appRegion, adapter.config.appEndpoint);
         if (appCloudApi) {
             await updateValuesFromCloud(true);
         } else {
