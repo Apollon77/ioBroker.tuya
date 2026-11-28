@@ -1219,10 +1219,17 @@ class TuyaAdapter extends utils.Adapter {
                 return;
             }
 
-            const groupData = await this.appCloudApi.getDeviceGroupData(
-                this.deviceGroups[deviceGroupId].gid,
-                deviceGroupId,
-            );
+            let groupData: Awaited<ReturnType<AppCloud['getDeviceGroupData']>>;
+            try {
+                groupData = await this.appCloudApi.getDeviceGroupData(
+                    this.deviceGroups[deviceGroupId].gid,
+                    deviceGroupId,
+                );
+            } catch (err) {
+                // an error (e.g. of the relogin) was an unhandled rejection in the timer before
+                this.log.warn(`Cannot get data for device group ${deviceGroupId}: ${(err as Error).message}`);
+                return;
+            }
             if (!groupData || !Array.isArray(groupData)) {
                 this.log.warn(`Cannot get data for device group ${deviceGroupId}`);
                 return;
