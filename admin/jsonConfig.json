@@ -1,0 +1,515 @@
+{
+    "i18n": true,
+    "type": "tabs",
+    "items": {
+        "_tabLocal": {
+            "type": "panel",
+            "label": "Local Connections",
+            "items": {
+                "_logo": {
+                    "type": "staticImage",
+                    "src": "tuya.png",
+                    "newLine": true,
+                    "xs": 6,
+                    "sm": 4,
+                    "md": 3,
+                    "lg": 2,
+                    "xl": 2
+                },
+                "_generalDescription": {
+                    "type": "staticText",
+                    "text": "generalDescription",
+                    "newLine": true,
+                    "style": { "fontWeight": "bold" },
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_cloudDescriptionLocal": {
+                    "type": "staticText",
+                    "text": "cloudDescription",
+                    "newLine": true,
+                    "style": { "fontWeight": "bold" },
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_iotCloudDescriptionLocal": {
+                    "type": "staticText",
+                    "text": "iotCloudDescription",
+                    "newLine": true,
+                    "style": { "fontWeight": "bold" },
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_statusLocal": {
+                    "type": "textSendTo",
+                    "command": "adminGetDeviceInfo",
+                    "jsonData": "{\"lang\":\"${_system.language}\"}",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_headerLocalPolling": {
+                    "type": "header",
+                    "text": "Local-Polling settings",
+                    "size": 3,
+                    "newLine": true
+                },
+                "pollingInterval": {
+                    "type": "number",
+                    "label": "Polling Interval",
+                    "min": 10,
+                    "max": 100000,
+                    "unit": "s",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "_headerCloudPolling": {
+                    "type": "header",
+                    "text": "Cloud-Polling settings",
+                    "size": 3,
+                    "newLine": true
+                },
+                "cloudPollingWhenNotConnected": {
+                    "type": "checkbox",
+                    "label": "cloudPollingWhenNotConnected",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "cloudPollingInterval": {
+                    "type": "number",
+                    "label": "Cloud Polling Interval",
+                    "min": 60,
+                    "max": 100000,
+                    "unit": "s",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                }
+            }
+        },
+        "_tabCloud": {
+            "type": "panel",
+            "label": "Tuya Cloud Sync",
+            "items": {
+                "_cloudDescription": {
+                    "type": "staticText",
+                    "text": "cloudDescription",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_iotCloudDescription": {
+                    "type": "staticText",
+                    "text": "iotCloudDescription",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_statusCloud": {
+                    "type": "textSendTo",
+                    "command": "adminGetDeviceInfo",
+                    "jsonData": "{\"lang\":\"${_system.language}\"}",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_headerAppLogin": {
+                    "type": "header",
+                    "text": "Cloud-App-Login",
+                    "size": 3,
+                    "newLine": true
+                },
+                "_appCloudLoginInfo": {
+                    "type": "staticText",
+                    "text": "appCloudLoginInfo",
+                    "newLine": true,
+                    "style": { "fontWeight": "bold" },
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_cloudSync": {
+                    "type": "sendTo",
+                    "command": "adminCloudSync",
+                    "label": "Sync devices with cloud one time",
+                    "variant": "contained",
+                    "showProcess": true,
+                    "jsonData": "{\"cloudUsername\":\"${data.cloudUsername}\",\"cloudPassword\":\"${data.cloudPassword}\",\"_cloudUsername\":\"${data._cloudUsername}\",\"_cloudPassword\":\"${data._cloudPassword}\",\"region\":\"${data.region}\",\"appType\":\"${data.appType}\",\"storeCloudCredentials\":${!!data.storeCloudCredentials}}",
+                    "disabled": "data.storeCloudCredentials ? (!data.cloudUsername || !data.cloudPassword) : (!data._cloudUsername || !data._cloudPassword)",
+                    "result": {
+                        "cloudSyncDone": "cloudSyncDone",
+                        "cloudSyncRunning": "cloudSyncRunning"
+                    },
+                    "error": {
+                        "cloudSyncError": "cloudSyncError"
+                    },
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "storeCloudCredentials": {
+                    "type": "checkbox",
+                    "label": "storeCloudCredentials",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 8,
+                    "xl": 8
+                },
+                "region": {
+                    "type": "select",
+                    "label": "Region",
+                    "options": [
+                        { "label": "Europe", "value": "EU" },
+                        { "label": "America", "value": "AZ" },
+                        { "label": "Asia", "value": "AY" },
+                        { "label": "India", "value": "IN" }
+                    ],
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "appType": {
+                    "type": "select",
+                    "label": "Mobile app Account Type",
+                    "noTranslation": true,
+                    "options": [
+                        { "label": "SmartLife", "value": "smart_life" },
+                        { "label": "Tuya Smart", "value": "tuya_smart" },
+                        { "label": "Ledvance", "value": "ledvance" },
+                        { "label": "Sylvania", "value": "sylvania" }
+                    ],
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "_cloudUsername": {
+                    "type": "text",
+                    "label": "Cloud Username",
+                    "help": "credentialsNotStored",
+                    "hidden": "!!data.storeCloudCredentials",
+                    "onChange": {
+                        "alsoDependsOn": ["storeCloudCredentials"],
+                        "calculateFunc": "data.storeCloudCredentials ? data._cloudUsername : (data.cloudUsername || data._cloudUsername || '')",
+                        "ignoreOwnChanges": true
+                    },
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "_cloudPassword": {
+                    "type": "password",
+                    "label": "Cloud Password",
+                    "visible": true,
+                    "hidden": "!!data.storeCloudCredentials",
+                    "onChange": {
+                        "alsoDependsOn": ["storeCloudCredentials"],
+                        "calculateFunc": "data.storeCloudCredentials ? data._cloudPassword : (data.cloudPassword || data._cloudPassword || '')",
+                        "ignoreOwnChanges": true
+                    },
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "cloudUsername": {
+                    "type": "text",
+                    "label": "Cloud Username",
+                    "hidden": "!data.storeCloudCredentials",
+                    "onChange": {
+                        "alsoDependsOn": ["storeCloudCredentials"],
+                        "calculateFunc": "data.storeCloudCredentials ? (data.cloudUsername || data._cloudUsername || '') : ''",
+                        "ignoreOwnChanges": true
+                    },
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "cloudPassword": {
+                    "type": "password",
+                    "label": "Cloud Password",
+                    "visible": true,
+                    "hidden": "!data.storeCloudCredentials",
+                    "onChange": {
+                        "alsoDependsOn": ["storeCloudCredentials"],
+                        "calculateFunc": "data.storeCloudCredentials ? (data.cloudPassword || data._cloudPassword || '') : ''",
+                        "ignoreOwnChanges": true
+                    },
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "_reInitializeAppData": {
+                    "type": "checkbox",
+                    "label": "Reinitialize App Cloud Data",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "appDeviceId": {
+                    "type": "text",
+                    "hidden": "true",
+                    "onChange": {
+                        "alsoDependsOn": ["_reInitializeAppData", "cloudUsername", "cloudPassword", "storeCloudCredentials"],
+                        "calculateFunc": "(data._reInitializeAppData || data.cloudUsername !== originalData.cloudUsername || data.cloudPassword !== originalData.cloudPassword) ? '' : originalData.appDeviceId",
+                        "ignoreOwnChanges": true
+                    }
+                },
+                "appSessionId": {
+                    "type": "text",
+                    "hidden": "true",
+                    "onChange": {
+                        "alsoDependsOn": ["_reInitializeAppData", "cloudUsername", "cloudPassword", "storeCloudCredentials"],
+                        "calculateFunc": "(data._reInitializeAppData || data.cloudUsername !== originalData.cloudUsername || data.cloudPassword !== originalData.cloudPassword) ? '' : originalData.appSessionId",
+                        "ignoreOwnChanges": true
+                    }
+                },
+                "appRegion": {
+                    "type": "text",
+                    "hidden": "true",
+                    "onChange": {
+                        "alsoDependsOn": ["_reInitializeAppData", "cloudUsername", "cloudPassword", "storeCloudCredentials"],
+                        "calculateFunc": "(data._reInitializeAppData || data.cloudUsername !== originalData.cloudUsername || data.cloudPassword !== originalData.cloudPassword) ? '' : originalData.appRegion",
+                        "ignoreOwnChanges": true
+                    }
+                },
+                "appEndpoint": {
+                    "type": "text",
+                    "hidden": "true",
+                    "onChange": {
+                        "alsoDependsOn": ["_reInitializeAppData", "cloudUsername", "cloudPassword", "storeCloudCredentials"],
+                        "calculateFunc": "(data._reInitializeAppData || data.cloudUsername !== originalData.cloudUsername || data.cloudPassword !== originalData.cloudPassword) ? '' : originalData.appEndpoint",
+                        "ignoreOwnChanges": true
+                    }
+                },
+                "appPhoneCode": {
+                    "type": "text",
+                    "hidden": "true",
+                    "onChange": {
+                        "alsoDependsOn": ["_reInitializeAppData", "cloudUsername", "cloudPassword", "storeCloudCredentials"],
+                        "calculateFunc": "(data._reInitializeAppData || data.cloudUsername !== originalData.cloudUsername || data.cloudPassword !== originalData.cloudPassword) ? '' : originalData.appPhoneCode",
+                        "ignoreOwnChanges": true
+                    }
+                },
+                "_headerIotCloud": {
+                    "type": "header",
+                    "text": "iotCloud-Login",
+                    "size": 3,
+                    "newLine": true
+                },
+                "_iotCloudRegisterInfo": {
+                    "type": "staticText",
+                    "text": "iotCloudRegisterInfo",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "iotCloudAccessId": {
+                    "type": "text",
+                    "label": "Access-ID",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "iotCloudAccessSecret": {
+                    "type": "password",
+                    "label": "Access-Secret",
+                    "visible": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                }
+            }
+        },
+        "_tabProxy": {
+            "type": "panel",
+            "label": "Proxy Sync",
+            "items": {
+                "_statusProxy": {
+                    "type": "textSendTo",
+                    "command": "adminGetDeviceInfo",
+                    "jsonData": "{\"lang\":\"${_system.language}\"}",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_proxyInfo": {
+                    "type": "staticText",
+                    "text": "Proxy-Info",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_warningImage": {
+                    "type": "staticImage",
+                    "src": "warning.png",
+                    "newLine": true,
+                    "style": { "width": 50, "height": 50 },
+                    "xs": 2,
+                    "sm": 1,
+                    "md": 1,
+                    "lg": 1,
+                    "xl": 1
+                },
+                "_proxyInfoText": {
+                    "type": "staticText",
+                    "text": "ProxyInfoText",
+                    "style": { "fontWeight": "bold" },
+                    "xs": 10,
+                    "sm": 11,
+                    "md": 11,
+                    "lg": 11,
+                    "xl": 11
+                },
+                "proxyPort": {
+                    "type": "port",
+                    "label": "Proxy Port",
+                    "min": 1024,
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "proxyWebPort": {
+                    "type": "port",
+                    "label": "Proxy Web Info Port",
+                    "min": 1024,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "_headerProxy": {
+                    "type": "header",
+                    "text": "Proxy Information",
+                    "size": 3,
+                    "newLine": true
+                },
+                "_proxySteps": {
+                    "type": "staticText",
+                    "text": "ProxySteps",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_startProxy": {
+                    "type": "imageSendTo",
+                    "command": "adminStartProxy",
+                    "jsonData": "{\"proxyPort\":\"${data.proxyPort}\",\"proxyWebPort\":\"${data.proxyWebPort}\"}",
+                    "sendFirstByClick": "Start proxy",
+                    "width": 164,
+                    "height": 164,
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
+                },
+                "_getProxyResult": {
+                    "type": "sendTo",
+                    "command": "adminGetProxyResult",
+                    "label": "Check proxy result",
+                    "variant": "contained",
+                    "result": {
+                        "proxyDone": "DiscoveredInfo"
+                    },
+                    "error": {
+                        "proxyNoResult": "proxyNoResult",
+                        "proxyNotRunning": "proxyNotRunning"
+                    },
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
+                },
+                "_stopProxy": {
+                    "type": "sendTo",
+                    "command": "adminStopProxy",
+                    "label": "Stop proxy",
+                    "variant": "outlined",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
+                }
+            }
+        }
+    }
+}

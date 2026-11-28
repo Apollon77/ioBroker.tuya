@@ -177,6 +177,17 @@ When there are issues with the Tuya App Cloud synchronisation then additional lo
 Send the log with reference to the generated GitHub issue to iobroker@fischer-ka.de
 
 ## Changelog
+<!--
+    Placeholder for the next version (at the beginning of the line):
+    ### **WORK IN PROGRESS**
+-->
+### **WORK IN PROGRESS**
+* (@GermanBluefox) BREAKING: Node.js 22, js-controller 6.0.11 and admin 7.0.0 are required at least
+* (@GermanBluefox) The adapter was refactored to TypeScript and the configuration dialog to JsonConfig
+* (@GermanBluefox) Fixed the proxy synchronization with http-mitm-proxy 1.x
+* (@GermanBluefox) Fixed the cloud relogin after too many polling errors
+* (@GermanBluefox) Fixed the retry of the infrared code request after a renewal of the cloud session
+
 ### 3.18.2 (2026-08-25)
 * (@Apollon77) Removes the http-mitm-proxy patching because no longer needed
 

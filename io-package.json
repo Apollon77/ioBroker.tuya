@@ -143,15 +143,16 @@
     "restartAdapters": [],
     "stopTimeout": 5000,
     "compact": true,
+    "nogit": true,
     "singletonHost": true,
     "dependencies": [
       {
-        "js-controller": ">=5.0.19"
+        "js-controller": ">=6.0.11"
       }
     ],
     "globalDependencies": [
       {
-        "admin": ">=4.0.19"
+        "admin": ">=7.0.0"
       }
     ],
     "connectionType": "local",
@@ -169,7 +170,7 @@
       }
     },
     "adminUI": {
-      "config": "materialize"
+      "config": "json"
     }
   },
   "native": {
@@ -180,6 +181,7 @@
     "proxyWebPort": 8889,
     "cloudUsername": "",
     "cloudPassword": "",
+    "storeCloudCredentials": false,
     "region": "EU",
     "appType": "smart_life",
     "appDeviceId": "",
