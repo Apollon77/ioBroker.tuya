@@ -48,6 +48,11 @@ type LoginCallback = AppCloudModule.LoginCallback;
 type TuyaOpenMQ = TuyaMqttApiModule.TuyaOpenMQ;
 type OpenMqMessageData = TuyaMqttApiModule.OpenMqMessageData;
 
+/** First delay of a new connection attempt to a device that was given up because of too many errors */
+const CONNECT_RETRY_DELAY = 5 * 60 * 1000;
+/** The delay doubles with every failed attempt up to this */
+const CONNECT_RETRY_MAX_DELAY = 60 * 60 * 1000;
+
 const UDP_KEY_STRING = 'yGAdlopoPVldABfn';
 const UDP_KEY = createHash('md5').update(UDP_KEY_STRING, 'utf8').digest();
 
@@ -1319,6 +1324,7 @@ class TuyaAdapter extends utils.Adapter {
 
             const handleNewData = (receivedData: unknown): void => {
                 this.knownDevices[deviceId].errorcount = 0;
+                this.knownDevices[deviceId].connectRetries = 0;
                 if (typeof receivedData !== 'object' || !receivedData || !(receivedData as LocalDeviceData).dps) {
                     return;
                 }
@@ -1449,7 +1455,12 @@ class TuyaAdapter extends utils.Adapter {
                 }
 
                 if (this.knownDevices[deviceId].errorcount > 5) {
+                    // a stopped device (e.g. deleted in the app) is not tried again
+                    const stopped = this.knownDevices[deviceId].stop;
                     this.disconnectDevice(deviceId);
+                    if (!stopped) {
+                        this.scheduleConnectRetry(deviceId);
+                    }
                 }
             });
 
@@ -1472,6 +1483,35 @@ class TuyaAdapter extends utils.Adapter {
             }
         }
         void callback?.();
+    }
+
+    /**
+     * After too many errors a device is given up and normally initialized again by its next UDP broadcast
+     * (maybe with a new IP). Devices whose broadcasts do not reach the adapter (other subnet, IP set by hand)
+     * stayed disconnected until the adapter was restarted, so the connection is tried again after a while.
+     */
+    private scheduleConnectRetry(deviceId: string): void {
+        const known = this.knownDevices[deviceId];
+        if (known.retryTimeout) {
+            this.clearTimeout(known.retryTimeout);
+        }
+        const retries = known.connectRetries || 0;
+        const delay = Math.min(CONNECT_RETRY_DELAY * 2 ** retries, CONNECT_RETRY_MAX_DELAY);
+        known.connectRetries = retries + 1;
+        this.log.debug(`${deviceId}: Too many connection errors, try again in ${Math.round(delay / 60000)} min`);
+        known.retryTimeout = this.setTimeout(() => {
+            // the entry may have been replaced by initDevice() meanwhile, so it is looked up again
+            const current = this.knownDevices[deviceId];
+            current.retryTimeout = null;
+            // re-initialized meanwhile (e.g. by a UDP broadcast) or not wanted anymore
+            if (current.device || current.noLocalConnection || !current.ip) {
+                return;
+            }
+            this.log.debug(`${deviceId}: No UDP broadcast received, try to connect to ${current.ip} again`);
+            // two attempts (now and after 60 s), then the device is given up again (errorcount > 5)
+            current.errorcount = 5;
+            this.connectDevice(deviceId);
+        }, delay);
     }
 
     private disconnectDevice(deviceId: string): void {
@@ -3095,6 +3135,10 @@ class TuyaAdapter extends utils.Adapter {
                         `Cloud-MQTT notify: Device ${message.devId} was deleted. We will stop to reconnect if not connected. Please clean up the objects manually.`,
                     );
                     this.knownDevices[message.devId].stop = true;
+                    if (this.knownDevices[message.devId].retryTimeout) {
+                        this.clearTimeout(this.knownDevices[message.devId].retryTimeout);
+                        this.knownDevices[message.devId].retryTimeout = null;
+                    }
                 }
             } else if (message.bizCode === 'online') {
                 // "message": {"bizCode":"online","bizData":{"time":1667755598},"devId":"bfd3e506bae69c48f5ff9z","productKey":"zqtiam4u","ts":0}

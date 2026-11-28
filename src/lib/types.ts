@@ -169,6 +169,10 @@ export interface KnownDevice {
     deepCheckNextData?: number;
     pollingTimeout?: ioBroker.Timeout | null;
     reconnectTimeout?: ioBroker.Timeout | null;
+    /** Next connection attempt after the device was given up because of too many errors */
+    retryTimeout?: ioBroker.Timeout | null;
+    /** Number of these attempts since the device delivered data the last time */
+    connectRetries?: number;
 }
 
 /** Parameters of `TuyaDevice.set()`, also the variants that the bundled typings of tuyapi do not know */
