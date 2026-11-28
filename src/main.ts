@@ -1539,23 +1539,24 @@ class TuyaAdapter extends utils.Adapter {
             }
             this.knownDevices[deviceId].waitForDisconnect = true;
             const fields = preserveFields;
-            return new Promise(resolve =>
+            return new Promise(resolve => {
+                let done = false;
+                const finish = (): void => {
+                    if (!done) {
+                        done = true;
+                        void callback?.();
+                        resolve();
+                    }
+                };
                 this.setTimeout(() => {
                     this.knownDevices[deviceId].waitForDisconnect = false;
-                    void this.initDevice(
-                        deviceId,
-                        productKey,
-                        data,
-                        fields,
-                        fromDiscovery,
-                        () => {
-                            void callback?.();
-                            resolve();
-                        },
-                        true,
-                    );
-                }, 1000),
-            );
+                    // if the re-init fails, the caller must not wait forever (e.g. the cloud sync)
+                    this.initDevice(deviceId, productKey, data, fields, fromDiscovery, finish, true).catch(err => {
+                        this.log.error(`${deviceId}: Cannot re-initialize device: ${(err as Error).message}`);
+                        finish();
+                    });
+                }, 1000);
+            });
         } else if (this.knownDevices[deviceId] && fromDiscovery) {
             // Make finally sure to end all timeouts
             this.disconnectDevice(deviceId);
@@ -1801,7 +1802,13 @@ class TuyaAdapter extends utils.Adapter {
         }
 
         objectHelper.processObjectQueue(async () => {
-            const noLocalConnectionState = await this.getStateAsync(`${deviceId}.noLocalConnection`);
+            let noLocalConnectionState: ioBroker.State | null | undefined;
+            try {
+                noLocalConnectionState = await this.getStateAsync(`${deviceId}.noLocalConnection`);
+            } catch (err) {
+                // the device must be connected anyway, else the callback (counting of the initialized devices) is never called
+                this.log.warn(`${deviceId}: Cannot read noLocalConnection: ${(err as Error).message}`);
+            }
             this.knownDevices[deviceId].noLocalConnection = !!noLocalConnectionState?.val;
             this.log.info(
                 `${deviceId}: ${this.knownDevices[deviceId].noLocalConnection ? 'Do not connect' : 'Connect'} locally to device`,
@@ -2522,7 +2529,12 @@ class TuyaAdapter extends utils.Adapter {
             for (const device of devices) {
                 delete device.ip;
                 device.schema = false;
-                await this.initDevice(device.devId!, device.productId, device);
+                try {
+                    await this.initDevice(device.devId!, device.productId, device);
+                } catch (err) {
+                    // before, one broken device stopped the sync of all following devices
+                    this.log.error(`${device.devId}: Cannot initialize device: ${(err as Error).message}`);
+                }
                 /*
                 {
                     "devId": "34305060807d3a1d7832",
@@ -3209,18 +3221,28 @@ class TuyaAdapter extends utils.Adapter {
             deviceCnt = devicesToInit.length;
             this.log.debug(`init ${deviceCnt} known devices`);
             for (const device of devicesToInit) {
-                if (device._id && device.native) {
-                    const id = device._id.substring(this.namespace.length + 1);
-                    const native = device.native as TuyaDeviceData;
-                    await this.initDevice(id, native.productKey, native, ['name'], false, async () => {
+                // counts every device exactly once, also if its initialization fails
+                let counted = false;
+                const deviceDone = async (): Promise<void> => {
+                    if (!counted) {
+                        counted = true;
                         if (!--deviceCnt) {
                             await this.initDone();
                         }
-                    });
-                } else {
-                    if (!--deviceCnt) {
-                        await this.initDone();
                     }
+                };
+                if (device._id && device.native) {
+                    const id = device._id.substring(this.namespace.length + 1);
+                    const native = device.native as TuyaDeviceData;
+                    try {
+                        await this.initDevice(id, native.productKey, native, ['name'], false, deviceDone);
+                    } catch (err) {
+                        // before, one broken device stopped the initialization of all following devices
+                        this.log.error(`${id}: Cannot initialize device: ${(err as Error).message}`);
+                        await deviceDone();
+                    }
+                } else {
+                    await deviceDone();
                 }
             }
         } else if (!deviceCnt) {
