@@ -135,8 +135,11 @@ class TuyaAdapter extends utils.Adapter {
     private proxyCertificate: { certUrl: string; qrcodeCert: string } | null = null;
     /** Result of the proxy synchronization started by the admin dialog, until it was shown */
     private proxyResult: SyncResult | null = null;
-    /** Answers the admin request that waits for the result of a proxy or cloud sync */
-    private syncResultCallback: ((result: SyncResult) => void) | null = null;
+    /**
+     * Answers the admin request that waits for the result of the proxy sync (`getProxyResult`, `adminStartProxy`).
+     * The cloud syncs pass their own callback, so a sync never answers the request of another one.
+     */
+    private proxyResultCallback: ((result: SyncResult) => void) | null = null;
     private mitm: typeof MitmProxyModule | null = null;
 
     private readonly knownDevices: Record<string, KnownDevice> = {};
@@ -2180,7 +2183,7 @@ class TuyaAdapter extends utils.Adapter {
         }
         const message = (msg.message || {}) as Partial<StartProxyMessage>;
         this.proxyResult = null;
-        this.syncResultCallback = result => {
+        this.proxyResultCallback = result => {
             this.proxyResult = result;
         };
         this.startProxy(
@@ -2238,11 +2241,11 @@ class TuyaAdapter extends utils.Adapter {
                 message.appType,
             );
             if (cloudSyncApi) {
-                this.syncResultCallback =
+                const onResult =
                     respond?.onResult ??
                     ((result: SyncResult): void =>
                         this.sendTo(msg.from, msg.command, { result, error: null }, msg.callback));
-                await this.receiveCloudDevices(cloudSyncApi);
+                await this.receiveCloudDevices(cloudSyncApi, false, onResult);
             } else {
                 onError('Login failed');
             }
@@ -2259,6 +2262,8 @@ class TuyaAdapter extends utils.Adapter {
             this.proxyServer = null;
             this.staticServer = null;
             this.proxyCertificate = null;
+            // nobody waits for the result of a stopped proxy anymore
+            this.proxyResultCallback = null;
         }
     }
 
@@ -2358,7 +2363,7 @@ class TuyaAdapter extends utils.Adapter {
                                 this.log.debug(`SSL-Proxy: error checking response: ${err.message}`);
                                 this.log.debug(body);
                             }
-                            this.catchProxyInfo(response).catch(err =>
+                            this.catchProxyInfo(response, result => this.onProxyResult(result)).catch(err =>
                                 this.log.warn(`Error on catchProxyInfo: ${err.message}`),
                             );
                         } else if (body.startsWith('{') && body.includes('"result":')) {
@@ -2470,6 +2475,8 @@ class TuyaAdapter extends utils.Adapter {
             }
             this.staticServer = null;
             this.proxyCertificate = null;
+            // nobody waits for the result of a stopped proxy anymore
+            this.proxyResultCallback = null;
         }
         if (msg) {
             this.sendTo(
@@ -2484,7 +2491,23 @@ class TuyaAdapter extends utils.Adapter {
         }
     }
 
-    private async catchProxyInfo(data: ProxyResponse | undefined): Promise<void> {
+    /** Hands the result of the proxy sync to the waiting admin request, once */
+    private onProxyResult(result: SyncResult): void {
+        const callback = this.proxyResultCallback;
+        this.proxyResultCallback = null;
+        callback?.(result);
+    }
+
+    /**
+     * Creates/updates the devices and schemas of a device list of the Tuya app API
+     *
+     * @param data response of the app API, seen by the proxy or built by `receiveCloudDevices()`
+     * @param onResult receives the number of devices and schemas
+     */
+    private async catchProxyInfo(
+        data: ProxyResponse | undefined,
+        onResult?: (result: SyncResult) => void,
+    ): Promise<void> {
         if (!data?.result || !Array.isArray(data.result)) {
             return;
         }
@@ -2585,25 +2608,21 @@ class TuyaAdapter extends utils.Adapter {
         } else {
             devices = [];
         }
-        if (this.syncResultCallback) {
+        if (onResult) {
             this.log.debug('Send sync result to admin');
-            this.syncResultCallback({
+            onResult({
                 schemaCount: deviceInfos.length,
                 deviceCount: devices.length,
             });
-            this.syncResultCallback = null;
         }
     }
 
     private getProxyResult(msg: ioBroker.Message): void {
-        this.syncResultCallback = result => this.sendTo(msg.from, msg.command, { result, error: null }, msg.callback);
+        this.proxyResultCallback = result => this.sendTo(msg.from, msg.command, { result, error: null }, msg.callback);
 
         // To simulate a successful response ...
         /*
-        if (this.syncResultCallback) {
-            this.syncResultCallback({ schemaCount: 1, deviceCount: 2 });
-            this.syncResultCallback = null;
-        }
+        this.onProxyResult({ schemaCount: 1, deviceCount: 2 });
         */
     }
 
@@ -2726,7 +2745,18 @@ class TuyaAdapter extends utils.Adapter {
         });
     }
 
-    private async receiveCloudDevices(cloudApiInstance: AppCloud, onlyNew?: boolean): Promise<void> {
+    /**
+     * Fetches the devices and schemas of all locations from the app cloud
+     *
+     * @param cloudApiInstance logged in cloud API
+     * @param onlyNew only devices that are not known yet get a cloud group
+     * @param onResult receives the number of devices and schemas (admin sync)
+     */
+    private async receiveCloudDevices(
+        cloudApiInstance: AppCloud,
+        onlyNew?: boolean,
+        onResult?: (result: SyncResult) => void,
+    ): Promise<void> {
         const groups = await cloudApiInstance.getLocationList();
         cloudApiInstance.groups = groups;
         let deviceList: TuyaDeviceData[] = [];
@@ -2753,24 +2783,27 @@ class TuyaAdapter extends utils.Adapter {
             }
         }
 
-        await this.catchProxyInfo({
-            result: [
-                {
-                    a: 'tuya.m.my.group.device.list',
-                    success: true,
-                    v: '1.0',
-                    status: 'ok',
-                    result: deviceList,
-                },
-                {
-                    a: 'tuya.m.device.ref.info.my.list',
-                    success: true,
-                    v: '2.0',
-                    status: 'ok',
-                    result: deviceListInfo,
-                },
-            ],
-        });
+        await this.catchProxyInfo(
+            {
+                result: [
+                    {
+                        a: 'tuya.m.my.group.device.list',
+                        success: true,
+                        v: '1.0',
+                        status: 'ok',
+                        result: deviceList,
+                    },
+                    {
+                        a: 'tuya.m.device.ref.info.my.list',
+                        success: true,
+                        v: '2.0',
+                        status: 'ok',
+                        result: deviceListInfo,
+                    },
+                ],
+            },
+            onResult,
+        );
     }
 
     /**
