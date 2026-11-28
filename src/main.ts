@@ -2438,6 +2438,11 @@ class TuyaAdapter extends utils.Adapter {
     }
 
     private stopProxy(msg?: ioBroker.Message): void {
+        // else the auto stop timer of this proxy would stop the next started proxy too early
+        if (this.proxyStopTimeout) {
+            this.clearTimeout(this.proxyStopTimeout);
+            this.proxyStopTimeout = null;
+        }
         if (this.proxyServer) {
             try {
                 this.proxyServer.close();
