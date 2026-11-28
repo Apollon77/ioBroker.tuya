@@ -1870,7 +1870,7 @@ class TuyaAdapter extends utils.Adapter {
             })();
         });
         server.on('error', err => {
-            this.log.warn(`Can not Listen for Encrypted UDP packages: ${err}`);
+            this.log.warn(`Can not Listen for UDP packages: ${err}`);
         });
         server.bind(6666);
 
