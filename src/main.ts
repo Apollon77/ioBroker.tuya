@@ -3063,8 +3063,12 @@ class TuyaAdapter extends utils.Adapter {
                 !this.knownDevices[deviceId].connected &&
                 this.knownDevices[deviceId].dpIdList?.length
             ) {
-                // as in JS: throws if a status message has no status
-                for (const dpData of message.status!) {
+                if (!Array.isArray(message.status)) {
+                    // a message without status list threw an unhandled rejection before
+                    this.log.debug(`Ignore MQTT message without status: ${JSON.stringify(message)}`);
+                    return;
+                }
+                for (const dpData of message.status) {
                     this.handleMqttStatus(deviceId, message, dpData);
                 }
             }
