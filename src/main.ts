@@ -217,6 +217,8 @@ class TuyaAdapter extends utils.Adapter {
             }
             if (this.cloudPollingTimeout) {
                 this.clearTimeout(this.cloudPollingTimeout);
+                // else setConnected(false) below keeps info.connection true
+                this.cloudPollingTimeout = null;
             }
             for (const id in this.cloudGroupPollingTimeouts) {
                 if (this.cloudGroupPollingTimeouts[id]) {
