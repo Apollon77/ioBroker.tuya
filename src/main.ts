@@ -37,6 +37,7 @@ import type {
     MqttMessage,
     MqttStatus,
     ProxyResponse,
+    SchemaDefinition,
     StartProxyMessage,
     SyncResult,
     TuyaDeviceData,
@@ -148,6 +149,8 @@ class TuyaAdapter extends utils.Adapter {
     private mitm: typeof MitmProxyModule | null = null;
 
     private readonly knownDevices: Record<string, KnownDevice> = {};
+    /** Bitmap objects that were already cleaned up by `removeBitmapRangeFields()` */
+    private readonly bitmapObjectsChecked = new Set<string>();
     private readonly nodeToDeviceMap: Record<string, Record<string, string>> = {};
     private readonly deviceGroups: Record<string, CloudDeviceGroup> = {};
     /** Encrypted UDP broadcasts by IP, `true` once a device was initialized for the IP */
@@ -712,7 +715,12 @@ class TuyaAdapter extends utils.Adapter {
             );
         }
         return new Promise(resolve =>
-            objectHelper.processObjectQueue(() => {
+            objectHelper.processObjectQueue(async () => {
+                for (const deviceGroup of Object.values(this.deviceGroups)) {
+                    if (deviceGroup.children?.length && deviceGroup.groupSchema) {
+                        await this.removeBitmapRangeFields(`groups.${deviceGroup.id}`, deviceGroup.groupSchema.schema);
+                    }
+                }
                 // The regular polling of the device groups is disabled for now:
                 // for (const deviceGroupId of Object.keys(this.deviceGroups)) {
                 //     this.pollDeviceGroup(deviceGroupId, this.config.cloudPollingInterval * Math.random() + 5);
@@ -720,6 +728,53 @@ class TuyaAdapter extends utils.Adapter {
                 resolve();
             }),
         );
+    }
+
+    /**
+     * Bitmap datapoints are bit fields, so unit/min/max/scale do not apply (see `getObjectsForSchema()`). Older versions
+     * copied them from broken product schemas into the objects, and `extendObject` does not remove fields, so they
+     * are removed once per object.
+     *
+     * @param baseId ID of the device or device group (without namespace)
+     * @param schema schema of the device
+     */
+    private async removeBitmapRangeFields(
+        baseId: string,
+        schema: SchemaDefinition[] | false | undefined,
+    ): Promise<void> {
+        if (!Array.isArray(schema)) {
+            return;
+        }
+        for (const def of schema) {
+            if (def?.property?.type !== 'bitmap') {
+                continue;
+            }
+            const id = `${baseId}.${def.id}`;
+            if (this.bitmapObjectsChecked.has(id)) {
+                continue;
+            }
+            this.bitmapObjectsChecked.add(id);
+            try {
+                const obj = await this.getObjectAsync(id);
+                if (!obj?.common) {
+                    continue;
+                }
+                const common = obj.common as Partial<Record<'unit' | 'min' | 'max' | 'scale', unknown>>;
+                let changed = false;
+                for (const key of ['unit', 'min', 'max', 'scale'] as const) {
+                    if (key in common) {
+                        delete common[key];
+                        changed = true;
+                    }
+                }
+                if (changed) {
+                    this.log.debug(`${id}: Remove unit/min/max/scale from bitmap object`);
+                    await this.setObjectAsync(id, obj);
+                }
+            } catch (err) {
+                this.log.warn(`${id}: Cannot clean up bitmap object: ${(err as Error).message}`);
+            }
+        }
     }
 
     private async sendLocallyOrCloud(
@@ -1845,6 +1900,7 @@ class TuyaAdapter extends utils.Adapter {
         }
 
         objectHelper.processObjectQueue(async () => {
+            await this.removeBitmapRangeFields(deviceId, data.schema);
             let noLocalConnectionState: ioBroker.State | null | undefined;
             try {
                 noLocalConnectionState = await this.getStateAsync(`${deviceId}.noLocalConnection`);

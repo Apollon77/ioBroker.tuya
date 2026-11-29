@@ -212,8 +212,13 @@ export function getObjectsForSchema(
                 default:
                     common.type = 'string';
             }
-            common.unit = def.property.unit || def.desc || undefined;
-            if (common.type === 'number') {
+            // Bitmaps are bit fields (e.g. fault codes), so unit/min/max/scale do not apply. Some product schemas
+            // wrongly contain them, copied from other datapoints: "less than min" warnings and wrongly scaled values (#769)
+            const isBitmap = def.property.type === 'bitmap';
+            if (!isBitmap) {
+                common.unit = def.property.unit || def.desc || undefined;
+            }
+            if (common.type === 'number' && !isBitmap) {
                 common.min = typeof def.property.min === 'number' ? def.property.min : undefined;
                 common.max = typeof def.property.max === 'number' ? def.property.max : undefined;
 
