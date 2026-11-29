@@ -18,6 +18,7 @@ import {
     type StatusIndicator,
 } from '@iobroker/dm-utils';
 
+import { BIT_LABELS, CODE_LABELS, CODE_LABELS_WITH_STATES, POSTFIX_LABELS } from './dpLabels';
 import type { CloudDeviceGroup, SyncResult, TuyaDeviceData } from './types';
 
 /** Connection data of a device, see `TuyaAdapter.getDeviceConnectionInfo()` */
@@ -120,7 +121,7 @@ const INDICATORS: { id: string; label: string; icon: string; codes: string[]; ph
         id: 'temperature',
         label: 'Temperature',
         icon: ICON_TEMPERATURE,
-        codes: ['temp_current', 'va_temperature', 'temp_indoor', 'temp_value'],
+        codes: ['temp_current', 'va_temperature', 'temp_indoor'],
     },
     {
         id: 'humidity',
@@ -144,8 +145,8 @@ const SLIDER_CODE = /^bright_value(_v2|_\d+)?$/;
  */
 const CIRCUIT_CODES = ['forward_energy_total', 'total_forward_energy', 'phase_a', 'breaker_id', 'leakage_current'];
 
-/** Datapoints that reset something on the device (energy counter, factory settings, filters, ...) */
-const RESET_CODE = /(^|_)(reset|clear)(_|$)/;
+/** Datapoints that reset something on the device (energy counter, factory settings, filters, SD card, ...) */
+const RESET_CODE = /(^|_)(reset|clear|format)(_|$)|^rd_set$/;
 
 /** More controls do not fit on a card, the rest is in the details */
 const MAX_CONTROLS = 6;
@@ -181,56 +182,87 @@ function cleanName(name: string): string {
     return cleaned || name;
 }
 
-/** Translated name of the well known datapoints, `undefined` for all others */
-function codeLabel(code: string): ioBroker.StringOrTranslated | undefined {
-    let match = code.match(/^switch(?:_(\d+))?$/);
-    if (match) {
-        return match[1] ? t('Switch %s', match[1]) : t('Switch');
+/** Joins texts in all languages, e.g. `Phase A` and `Voltage` to `Phase A: Voltage` */
+function joinTexts(texts: ioBroker.StringOrTranslated[], separator: string): ioBroker.StringOrTranslated {
+    if (texts.every(text => typeof text === 'string')) {
+        return texts.join(separator);
     }
-    match = code.match(/^(?:switch_led|led_switch)(?:_(\d+))?$/);
-    if (match) {
-        return match[1] ? t('Light %s', match[1]) : t('Light');
+    const languages = new Set<string>();
+    for (const text of texts) {
+        if (typeof text !== 'string') {
+            Object.keys(text).forEach(lang => languages.add(lang));
+        }
     }
-    match = code.match(/^switch_usb(\d+)$/);
-    if (match) {
-        return t('USB %s', match[1]);
+    const result: Record<string, string> = {};
+    for (const lang of languages) {
+        result[lang] = texts
+            .map(text => (typeof text === 'string' ? text : (text as Record<string, string>)[lang] || text.en))
+            .join(separator);
     }
-    match = code.match(/^bright_value(?:_v2|_(\d+))?$/);
-    if (match) {
-        return match[1] ? t('Brightness %s', match[1]) : t('Brightness');
+    return result as ioBroker.Translated;
+}
+
+/** Translated name of a well known datapoint (`src/lib/dpLabels.ts`), `undefined` for all others */
+function codeLabel(code: string, obj?: ioBroker.StateObject): ioBroker.StringOrTranslated | undefined {
+    if (obj?.common.states && CODE_LABELS_WITH_STATES[code]) {
+        return t(CODE_LABELS_WITH_STATES[code]);
     }
-    const indicator = INDICATORS.find(def => def.codes.includes(code));
-    if (indicator) {
-        return t(indicator.label);
+    if (obj?.common.type === 'boolean' && code === 'power') {
+        // the main switch of some devices
+        return t('Switch');
     }
-    if (BATTERY_CODES.includes(code)) {
-        return t('Battery');
+    const label = CODE_LABELS[code] || CODE_LABELS[code.replace(/_v2$/, '')];
+    if (label) {
+        return t(label);
     }
-    if (code === 'clear_energy') {
-        return t('Reset energy counter');
-    }
-    if (code === 'factory_reset') {
-        return t('Factory reset');
+    // numbered datapoints: switch_2, alarm_set_1, switch_usb1, key_code3
+    const match = code.match(/^(.+?)_?(\d+)$/);
+    if (match && CODE_LABELS[match[1]]) {
+        return joinTexts([t(CODE_LABELS[match[1]]), String(Number(match[2]))], ' ');
     }
     return undefined;
 }
 
-/** Label of a datapoint: the translated name of a well known datapoint, else the name of the state */
-function labelOf(suffix: string, obj: ioBroker.StateObject): ioBroker.StringOrTranslated {
-    // only for the datapoints themselves, an enhanced state (`6-power`) is something else
-    return (/^\d+$/.test(suffix) && codeLabel(codeOf(obj))) || cleanName(nameOf(obj));
+/** Name of an enhanced state (`6-voltage` of `phase_a`, `9-3` for bit 3 of a bitmap), `undefined` if not known */
+function enhancedLabel(postfix: string, parent: ioBroker.StateObject): ioBroker.StringOrTranslated | undefined {
+    if (POSTFIX_LABELS[postfix]) {
+        return t(POSTFIX_LABELS[postfix]);
+    }
+    const bit = postfix.match(/^-(\d+)$/);
+    if (!bit) {
+        return undefined;
+    }
+    const bitNames = (parent.native as { property?: { label?: unknown } } | undefined)?.property?.label;
+    const bitName = Array.isArray(bitNames) ? bitNames[Number(bit[1])] : undefined;
+    if (typeof bitName !== 'string') {
+        return undefined;
+    }
+    return BIT_LABELS[bitName] ? t(BIT_LABELS[bitName]) : bitName;
+}
+
+/** Label of a state: the translated name of a well known datapoint, else the name of the state */
+function labelOf(
+    suffix: string,
+    obj: ioBroker.StateObject,
+    dps: Record<string, ioBroker.StateObject>,
+): ioBroker.StringOrTranslated {
+    if (/^\d+$/.test(suffix)) {
+        return codeLabel(codeOf(obj), obj) || cleanName(nameOf(obj));
+    }
+    const match = suffix.match(/^(\d+)(-.+)$/);
+    const parent = match ? dps[match[1]] : undefined;
+    if (match && parent) {
+        const part = enhancedLabel(match[2], parent);
+        if (part) {
+            return joinTexts([codeLabel(codeOf(parent), parent) || cleanName(nameOf(parent)), part], ': ');
+        }
+    }
+    return cleanName(nameOf(obj));
 }
 
 /** `Power (19)` in all languages */
 function withSuffix(label: ioBroker.StringOrTranslated, suffix: string): ioBroker.StringOrTranslated {
-    if (typeof label === 'string') {
-        return `${label} (${suffix})`;
-    }
-    const result: Record<string, string> = {};
-    for (const [lang, text] of Object.entries(label)) {
-        result[lang] = `${text} (${suffix})`;
-    }
-    return result as ioBroker.Translated;
+    return joinTexts([label, `(${suffix})`], ' ');
 }
 
 /** The device is an energy meter or a circuit breaker */
@@ -424,7 +456,7 @@ export class TuyaDeviceManagement extends DeviceManagement<TuyaDeviceManagerAdap
                 continue;
             }
             const stateId = this.full(`${deviceId}.${suffix}`);
-            const label = labelOf(suffix, obj);
+            const label = labelOf(suffix, obj, dps);
             const handler = async (
                 _deviceId: string,
                 _controlId: string,
@@ -669,10 +701,14 @@ export class TuyaDeviceManagement extends DeviceManagement<TuyaDeviceManagerAdap
                 const obj = dps[suffix];
                 const item = this.stateItem(
                     this.full(`${deviceId}.${suffix}`),
-                    withSuffix(labelOf(suffix, obj), suffix),
+                    withSuffix(labelOf(suffix, obj, dps), suffix),
                     obj,
                 );
                 const code = codeOf(obj);
+                if (code && /^\d+$/.test(suffix)) {
+                    // the Tuya name of the datapoint, the label is translated
+                    item.tooltip = code;
+                }
                 if (obj.common.write && obj.common.type === 'boolean') {
                     // only buttons and switches of a state item can ask for a confirmation
                     if (RESET_CODE.test(code)) {

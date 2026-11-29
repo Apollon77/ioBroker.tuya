@@ -91,6 +91,13 @@ tests.integration(path.join(__dirname, '..'), {
                                     type: 'obj',
                                     property: { type: 'value', unit: 'kW·h', min: 0, max: 99999999, scale: 2 },
                                 },
+                                {
+                                    id: 9,
+                                    code: 'fault',
+                                    mode: 'ro',
+                                    type: 'obj',
+                                    property: { type: 'bitmap', label: ['short_circuit_alarm', 'ov_cr'] },
+                                },
                                 { id: 12, code: 'clear_energy', mode: 'rw', type: 'obj', property: { type: 'bool' } },
                                 { id: 16, code: 'switch', mode: 'rw', type: 'obj', property: { type: 'bool' } },
                             ],
@@ -147,6 +154,10 @@ tests.integration(path.join(__dirname, '..'), {
                     assert.strictEqual(details.schema.items.version.data, '3.3');
                     // base64 data is not edited in the details
                     assert.strictEqual(details.schema.items.dp_17.control, undefined);
+                    // translated names, numbered codes get the number, the code is the tooltip
+                    assert.strictEqual(details.schema.items.dp_17.label.de, 'Alarmeinstellungen 1 (17)');
+                    assert.strictEqual(details.schema.items.dp_17.tooltip, 'alarm_set_1');
+                    assert.strictEqual(details.schema.items.dp_18.label.de, 'Strom (18)');
 
                     // the control writes the state not acknowledged, the adapter sends it to the device
                     await sendTo('dm:deviceControl', { deviceId, controlId: 'dp_1', state: true });
@@ -166,6 +177,9 @@ tests.integration(path.join(__dirname, '..'), {
                     const breakerDetails = await sendTo('dm:deviceDetails', breakerId);
                     const items = breakerDetails.schema.items;
                     assert.strictEqual(items.dp_1.label.de, 'Energie (1)');
+                    // the bits of a bitmap
+                    assert.strictEqual(items['dp_9-0'].label.de, 'Fehler: Kurzschluss (9-0)');
+                    assert.strictEqual(items['dp_9-1'].label.en, 'Fault: Overcurrent (9-1)');
                     assert.strictEqual(items.dp_12.control, 'button');
                     assert.ok(items.dp_12.confirm.text.de.includes('rückgängig'), JSON.stringify(items.dp_12));
                     assert.strictEqual(items.dp_16.control, 'switch');

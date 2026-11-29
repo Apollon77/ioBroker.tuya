@@ -39,6 +39,7 @@ There is deliberately **no `prepare` script** — `npm ci`/`npm install` does no
 | `src/lib/appcloud.ts` | `AppCloud` - the Tuya app cloud client (login, locations, devices, schemas, scenes, groups, IR codes, set) |
 | `src/lib/gotNoRetry.ts` | replaces the `got` 11 instance of `@tuyapi/cloud` by one without retries (its retries crash Node.js 24, #760); imported by `appcloud.ts` before `@tuyapi/cloud` |
 | `src/lib/deviceManager.ts` | `TuyaDeviceManagement` - the device manager (`@iobroker/dm-utils`) |
+| `src/lib/dpLabels.ts` | names of well known datapoint codes, enhanced states and bitmap bits for the device manager (English text = key in `admin/i18n`) |
 | `src/lib/tuya/lib/tuyashopenapi.ts` | `TuyaSHOpenAPI` - Tuya IoT platform REST client, only used to get the MQTT access |
 | `src/lib/tuya/lib/tuyamqttapi.ts` | `TuyaOpenMQ` - MQTT client of the Tuya IoT platform |
 | `src/lib/tuya/util/countryutil.ts` | IoT platform endpoint by phone country code |

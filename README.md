@@ -133,7 +133,7 @@ The tab "Devices" of the admin (device manager) shows one card per device, devic
 * the most important values: power, voltage, current, energy, temperature and humidity
 * switches and brightness sliders to control the device directly
 * the actions "Read values now", "Connect again", "Connection settings" (IP address, protocol version, local key and "Do not connect locally") and "Delete device"
-* the details with all datapoints of the device
+* the details with all datapoints of the device; the common datapoints (about 250 Tuya codes and the bits of fault datapoints) are shown with translated names, the Tuya code is in the tooltip
 
 The switches of energy meters and circuit breakers turn off a whole circuit, so they are only switched after a confirmation: the card shows their state as an icon, a click on it asks first. In the details, these switches and datapoints that reset something on the device (e.g. the energy counter or the factory settings) ask for a confirmation too.
 
