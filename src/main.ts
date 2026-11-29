@@ -2920,8 +2920,13 @@ class TuyaAdapter extends utils.Adapter {
      *
      * @param groupId the group, `undefined` if the group of the device is not known: then all groups with not connected devices are updated
      * @param delay delay in ms
+     * @param ignoreMqtt update even if MQTT messages arrive (they do not contain the values of all devices)
      */
-    private scheduleCloudGroupValueUpdate(groupId: number | string | undefined, delay: number): void {
+    private scheduleCloudGroupValueUpdate(
+        groupId: number | string | undefined,
+        delay: number,
+        ignoreMqtt = false,
+    ): void {
         if (!this.appCloudApi) {
             // without cloud there is nothing to update
             return;
@@ -2932,7 +2937,7 @@ class TuyaAdapter extends utils.Adapter {
         }
         this.cloudGroupPollingTimeouts[key] = this.setTimeout(() => {
             this.cloudGroupPollingTimeouts[key] = null;
-            void this.updateValuesFromCloud({ groupId, onDemand: true });
+            void this.updateValuesFromCloud({ groupId, onDemand: true, ignoreMqtt });
         }, delay);
     }
 
@@ -2963,12 +2968,13 @@ class TuyaAdapter extends utils.Adapter {
      * @param options.groupId only this group, else all groups with not connected devices
      * @param options.onDemand a single update (see `scheduleCloudGroupValueUpdate()`): no error counting and no rescheduling
      * @param options.retry run after a relogin: the polling is disabled if it fails again
+     * @param options.ignoreMqtt poll even if MQTT messages arrive
      */
     private async updateValuesFromCloud(
-        options: { groupId?: number | string; onDemand?: boolean; retry?: boolean } = {},
+        options: { groupId?: number | string; onDemand?: boolean; retry?: boolean; ignoreMqtt?: boolean } = {},
     ): Promise<void> {
-        const { groupId, onDemand = false, retry = false } = options;
-        if (this.cloudMqtt) {
+        const { groupId, onDemand = false, retry = false, ignoreMqtt = false } = options;
+        if (this.cloudMqtt && !ignoreMqtt) {
             const differenceSinceLastMqttMessage = Date.now() - this.lastMqttMessage;
             if (differenceSinceLastMqttMessage <= this.config.cloudPollingInterval * 1000) {
                 if (!onDemand) {
@@ -3216,6 +3222,15 @@ class TuyaAdapter extends utils.Adapter {
                     !this.knownDevices[message.devId].noLocalConnection
                 ) {
                     this.handleReconnect(message.devId);
+                }
+                // Battery powered devices wake up, report their values to the cloud and sleep again. MQTT only
+                // tells that they came online, so the values are fetched from the app cloud (#667)
+                if (
+                    this.knownDevices[message.devId] &&
+                    !this.knownDevices[message.devId].connected &&
+                    this.knownDevices[message.devId].objectsInitialized
+                ) {
+                    this.scheduleCloudGroupValueUpdate(this.cloudDeviceGroups[message.devId], 5000, true);
                 }
             } else if (message.bizCode === 'offline') {
                 //"message": {"bizCode":"offline","bizData":{"time":1667762209},"devId":"05200020b4e62d16d0a0","productKey":"qxJSyTLEtX5WrzA9","ts":0}
