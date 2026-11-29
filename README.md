@@ -205,8 +205,14 @@ Send the log with reference to the generated GitHub issue to iobroker@fischer-ka
 * (@GermanBluefox) Fixed additional cloud polling chains started by single value updates; `info.connection` could stay true without any connection
 * (@GermanBluefox) Fixed the hanging initialization or cloud sync when a device could not be initialized
 * (@GermanBluefox) Fixed that a failed cloud sync could answer a later sync request with a wrong result
-* (@GermanBluefox) Devices that are given up after too many connection errors are now tried again (after 5 minutes, then up to every hour), also without UDP broadcast
+* (@GermanBluefox) Devices that are given up after too many connection errors are now tried again (after 5 minutes, then up to every hour), also without UDP broadcast (#623)
+* (@GermanBluefox) Fixed the crash on Node.js 24 when a request to the app cloud failed, e.g. on a short internet outage. Thanks to @ticaki for finding the cause (#760, #772)
+* (@GermanBluefox) Fixed the unit, min/max and scaling of bitmap datapoints taken from broken product schemas ("less than min" warnings, wrong values). Thanks to @michiproep (#769)
+* (@GermanBluefox) Clear error message instead of a TypeError when the login at the Tuya IoT platform fails (#766, #760)
+* (@GermanBluefox) Devices connected without protocol version (e.g. after the cloud sync) now take the version of their encrypted UDP broadcast, so protocol 3.4/3.5 devices connect (#747, #761)
+* (@GermanBluefox) Battery powered devices that only report "online" via the IoT platform MQTT get their values from the app cloud (#667)
 * (@GermanBluefox) Added the device manager: cards for the devices, device groups and scenes with switches, values and actions (read values, connect again, connection settings, delete) and a cloud sync
+* (@GermanBluefox) Updated the dependencies, removed unused ones, older changelog entries moved to CHANGELOG_OLD.md
 
 ### 3.18.2 (2026-08-25)
 * (@Apollon77) Removes the http-mitm-proxy patching because no longer needed
