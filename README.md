@@ -135,6 +135,8 @@ The tab "Devices" of the admin (device manager) shows one card per device, devic
 * the actions "Read values now", "Connect again", "Connection settings" (IP address, protocol version, local key and "Do not connect locally") and "Delete device"
 * the details with all datapoints of the device
 
+The switches of energy meters and circuit breakers turn off a whole circuit, so they are only switched after a confirmation: the card shows their state as an icon, a click on it asks first. In the details, these switches and datapoints that reset something on the device (e.g. the energy counter or the factory settings) ask for a confirmation too.
+
 The button "Sync with app cloud" in the toolbar reads the devices, local keys and schemas from the app account again (only with stored app cloud credentials).
 
 A deleted device is created again if it is still in the app account (on the next cloud sync) or if it still sends UDP broadcasts in the network.

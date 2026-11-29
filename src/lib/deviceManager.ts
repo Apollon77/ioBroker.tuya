@@ -81,6 +81,9 @@ const ICON_RECONNECT = svgIcon(
 const ICON_POWER = svgIcon(
     'M11 21h-1l1-7H7.5c-.58 0-.57-.32-.38-.66s.05-.08.07-.12C8.48 10.94 10.42 7.54 13 3h1l-1 7h3.5c.49 0 .56.33.47.51l-.07.15C12.96 17.55 11 21 11 21',
 );
+const ICON_CIRCUIT = svgIcon(
+    'M13 3h-2v10h2zm4.83 2.17-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83',
+);
 const ICON_VOLTAGE = svgIcon('M5 4h2.5L12 16.5 16.5 4H19l-5.8 16h-2.4z');
 const ICON_CURRENT = svgIcon('M11 4h2l6 16h-2.2l-1.5-4H8.7l-1.5 4H5zm-1.6 10h5.2L12 7z');
 const ICON_ENERGY = svgIcon(
@@ -135,6 +138,15 @@ const SWITCH_CODE = /^(switch(_\d+)?|switch_led(_\d+)?|switch_usb\d+|led_switch)
 /** Datapoints shown as slider on the card */
 const SLIDER_CODE = /^bright_value(_v2|_\d+)?$/;
 
+/**
+ * Datapoints of energy meters and circuit breakers. The switches of such devices turn off a whole circuit,
+ * so they are only switched after a confirmation.
+ */
+const CIRCUIT_CODES = ['forward_energy_total', 'total_forward_energy', 'phase_a', 'breaker_id', 'leakage_current'];
+
+/** Datapoints that reset something on the device (energy counter, factory settings, filters, ...) */
+const RESET_CODE = /(^|_)(reset|clear)(_|$)/;
+
 /** More controls do not fit on a card, the rest is in the details */
 const MAX_CONTROLS = 6;
 
@@ -155,11 +167,85 @@ function nameOf(obj: ioBroker.Object): string {
     return name?.en || (name ? Object.values(name).find(v => typeof v === 'string') : '') || obj._id;
 }
 
+function codeOf(obj: ioBroker.Object): string {
+    return (obj.native as { code?: string } | undefined)?.code || '';
+}
+
+/** Name of a state without the Chinese texts of the schema, e.g. `fault 故障上报 short_circuit_alarm` */
+function cleanName(name: string): string {
+    const cleaned = name
+        // the ideographic space is matched by \s
+        .replace(/[\p{Script=Han}\u{3001}-\u{303f}\u{ff00}-\u{ffef}]+/gu, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    return cleaned || name;
+}
+
+/** Translated name of the well known datapoints, `undefined` for all others */
+function codeLabel(code: string): ioBroker.StringOrTranslated | undefined {
+    let match = code.match(/^switch(?:_(\d+))?$/);
+    if (match) {
+        return match[1] ? t('Switch %s', match[1]) : t('Switch');
+    }
+    match = code.match(/^(?:switch_led|led_switch)(?:_(\d+))?$/);
+    if (match) {
+        return match[1] ? t('Light %s', match[1]) : t('Light');
+    }
+    match = code.match(/^switch_usb(\d+)$/);
+    if (match) {
+        return t('USB %s', match[1]);
+    }
+    match = code.match(/^bright_value(?:_v2|_(\d+))?$/);
+    if (match) {
+        return match[1] ? t('Brightness %s', match[1]) : t('Brightness');
+    }
+    const indicator = INDICATORS.find(def => def.codes.includes(code));
+    if (indicator) {
+        return t(indicator.label);
+    }
+    if (BATTERY_CODES.includes(code)) {
+        return t('Battery');
+    }
+    if (code === 'clear_energy') {
+        return t('Reset energy counter');
+    }
+    if (code === 'factory_reset') {
+        return t('Factory reset');
+    }
+    return undefined;
+}
+
+/** Label of a datapoint: the translated name of a well known datapoint, else the name of the state */
+function labelOf(suffix: string, obj: ioBroker.StateObject): ioBroker.StringOrTranslated {
+    // only for the datapoints themselves, an enhanced state (`6-power`) is something else
+    return (/^\d+$/.test(suffix) && codeLabel(codeOf(obj))) || cleanName(nameOf(obj));
+}
+
+/** `Power (19)` in all languages */
+function withSuffix(label: ioBroker.StringOrTranslated, suffix: string): ioBroker.StringOrTranslated {
+    if (typeof label === 'string') {
+        return `${label} (${suffix})`;
+    }
+    const result: Record<string, string> = {};
+    for (const [lang, text] of Object.entries(label)) {
+        result[lang] = `${text} (${suffix})`;
+    }
+    return result as ioBroker.Translated;
+}
+
+/** The device is an energy meter or a circuit breaker */
+function switchesCircuit(dps: Record<string, ioBroker.StateObject>): boolean {
+    return Object.values(dps).some(obj => CIRCUIT_CODES.includes(codeOf(obj)));
+}
+
 /** Datapoint ID first numerically, then the enhanced states (`6-power`) after their datapoint */
 function compareStateIds(a: string, b: string): number {
     const diff = (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0);
     return diff || a.localeCompare(b);
 }
+
+/** `state` item of the details panel */
+type StateItem = Extract<ConfigItemAny, { type: 'state' }>;
 
 /** Objects of the instance, sorted by device */
 interface ObjectIndex {
@@ -317,19 +403,28 @@ export class TuyaDeviceManagement extends DeviceManagement<TuyaDeviceManagerAdap
         return indicators;
     }
 
+    /**
+     * Switches and sliders of the card. The switches of energy meters and circuit breakers are no controls
+     * (they cannot ask before switching): an indicator shows the state and its click asks via an action.
+     */
     private getControls(
         deviceId: string,
+        deviceName: string,
         dps: Record<string, ioBroker.StateObject>,
         states: Record<string, ioBroker.State>,
-    ): DeviceControl<string>[] {
+    ): { controls: DeviceControl<string>[]; indicators: StatusIndicator[]; actions: DeviceAction<string>[] } {
         const controls: DeviceControl<string>[] = [];
+        const indicators: StatusIndicator[] = [];
+        const actions: DeviceAction<string>[] = [];
+        const circuit = switchesCircuit(dps);
         for (const suffix of Object.keys(dps).sort(compareStateIds)) {
             const obj = dps[suffix];
-            const code = (obj.native as { code?: string })?.code || '';
-            if (!obj.common.write || controls.length >= MAX_CONTROLS) {
+            const code = codeOf(obj);
+            if (!obj.common.write || controls.length + actions.length >= MAX_CONTROLS) {
                 continue;
             }
             const stateId = this.full(`${deviceId}.${suffix}`);
+            const label = labelOf(suffix, obj);
             const handler = async (
                 _deviceId: string,
                 _controlId: string,
@@ -340,21 +435,42 @@ export class TuyaDeviceManagement extends DeviceManagement<TuyaDeviceManagerAdap
                 return { val: value, ack: false, ts: Date.now(), lc: Date.now(), from: '', q: 0 };
             };
             if (obj.common.type === 'boolean' && SWITCH_CODE.test(code)) {
-                controls.push({
-                    id: `dp_${suffix}`,
-                    type: 'switch',
-                    stateId,
-                    state: states[stateId],
-                    label: nameOf(obj),
-                    handler,
-                });
+                if (circuit) {
+                    indicators.push({
+                        id: `dp_${suffix}`,
+                        value: { stateId },
+                        icon: ICON_CIRCUIT,
+                        color: 'inactive',
+                        colorOn: 'ok',
+                        hideIfEmpty: false,
+                        tooltip: label,
+                        actionId: `switch_${suffix}`,
+                        order: 5,
+                    });
+                    actions.push({
+                        id: `switch_${suffix}`,
+                        icon: ICON_CIRCUIT,
+                        description: label,
+                        handler: (_deviceId: string, context: ActionContext) =>
+                            this.onCircuitSwitch(stateId, deviceName, context),
+                    });
+                } else {
+                    controls.push({
+                        id: `dp_${suffix}`,
+                        type: 'switch',
+                        stateId,
+                        state: states[stateId],
+                        label,
+                        handler,
+                    });
+                }
             } else if (obj.common.type === 'number' && SLIDER_CODE.test(code)) {
                 controls.push({
                     id: `dp_${suffix}`,
                     type: 'slider',
                     stateId,
                     state: states[stateId],
-                    label: nameOf(obj),
+                    label,
                     min: obj.common.min,
                     max: obj.common.max,
                     unit: obj.common.unit,
@@ -362,7 +478,7 @@ export class TuyaDeviceManagement extends DeviceManagement<TuyaDeviceManagerAdap
                 });
             }
         }
-        return controls;
+        return { controls, indicators, actions };
     }
 
     private getDeviceCard(
@@ -393,12 +509,14 @@ export class TuyaDeviceManagement extends DeviceManagement<TuyaDeviceManagerAdap
             status.battery = { stateId: this.full(`${id}.${battery[0]}`) };
         }
 
-        const indicators = this.getIndicators(id, dps);
+        const switching = this.getControls(id, nameOf(obj), dps, states);
+        const indicators = [...switching.indicators, ...this.getIndicators(id, dps)];
         if (noLocalConnection) {
             indicators.unshift({ id: 'cloudOnly', icon: ICON_CLOUD, color: 'info', tooltip: t('Only via the cloud') });
         }
 
         const actions: DeviceAction<string>[] = [
+            ...switching.actions,
             {
                 id: 'poll',
                 icon: 'refresh',
@@ -442,7 +560,7 @@ export class TuyaDeviceManagement extends DeviceManagement<TuyaDeviceManagerAdap
             group: { key: 'devices', name: t('Devices'), icon: ICON_DEVICE },
             status,
             indicators,
-            controls: this.getControls(id, dps, states),
+            controls: switching.controls,
             actions,
             hasDetails: true,
         };
@@ -455,14 +573,16 @@ export class TuyaDeviceManagement extends DeviceManagement<TuyaDeviceManagerAdap
     ): DeviceInfo<string> {
         const id = obj._id.substring(this.adapter.namespace.length + 1);
         const dps = index.states[id] || {};
+        const switching = this.getControls(id, nameOf(obj), dps, states);
         return {
             id,
             identifier: String((obj.native as Partial<CloudDeviceGroup>)?.id ?? id),
             name: obj.common.name,
             icon: ICON_GROUP,
             group: { key: 'groups', name: t('Device groups'), icon: ICON_GROUP },
-            indicators: this.getIndicators(id, dps),
-            controls: this.getControls(id, dps, states),
+            indicators: [...switching.indicators, ...this.getIndicators(id, dps)],
+            controls: switching.controls,
+            actions: switching.actions.length ? switching.actions : undefined,
             hasDetails: true,
         };
     }
@@ -505,8 +625,8 @@ export class TuyaDeviceManagement extends DeviceManagement<TuyaDeviceManagerAdap
         return { type: 'staticInfo', label, data, xs: 12, sm: 6 };
     }
 
-    private stateItem(stateId: string, label: ioBroker.StringOrTranslated, obj?: ioBroker.StateObject): ConfigItemAny {
-        const item: ConfigItemAny = {
+    private stateItem(stateId: string, label: ioBroker.StringOrTranslated, obj?: ioBroker.StateObject): StateItem {
+        const item: StateItem = {
             type: 'state',
             oid: stateId,
             foreign: true,
@@ -539,17 +659,31 @@ export class TuyaDeviceManagement extends DeviceManagement<TuyaDeviceManagerAdap
     private datapointItems(deviceId: string, index: ObjectIndex, skip: string[]): Record<string, ConfigItemAny> {
         const items: Record<string, ConfigItemAny> = {};
         const dps = index.states[deviceId] || {};
+        const circuit = switchesCircuit(dps);
         const suffixes = Object.keys(dps)
             .filter(suffix => !skip.includes(suffix))
             .sort(compareStateIds);
         if (suffixes.length) {
             items._datapoints = this.header(t('Data points'));
             for (const suffix of suffixes) {
-                items[`dp_${suffix}`] = this.stateItem(
+                const obj = dps[suffix];
+                const item = this.stateItem(
                     this.full(`${deviceId}.${suffix}`),
-                    `${nameOf(dps[suffix])} (${suffix})`,
-                    dps[suffix],
+                    withSuffix(labelOf(suffix, obj), suffix),
+                    obj,
                 );
+                const code = codeOf(obj);
+                if (obj.common.write && obj.common.type === 'boolean') {
+                    // only buttons and switches of a state item can ask for a confirmation
+                    if (RESET_CODE.test(code)) {
+                        // writing true triggers the reset, the state shows nothing useful
+                        item.control = 'button';
+                        item.confirm = { condition: 'true', type: 'warning', text: t('resetConfirmation') };
+                    } else if (circuit && SWITCH_CODE.test(code)) {
+                        item.confirm = { condition: 'true', type: 'warning', text: t('circuitSwitchConfirmation') };
+                    }
+                }
+                items[`dp_${suffix}`] = item;
             }
         }
         return items;
@@ -648,6 +782,21 @@ export class TuyaDeviceManagement extends DeviceManagement<TuyaDeviceManagerAdap
         await progress.close();
         await context.showMessage(message);
         return { refresh: true };
+    }
+
+    /** Switch of an energy meter or circuit breaker, only after a confirmation */
+    private async onCircuitSwitch(
+        stateId: string,
+        deviceName: string,
+        context: ActionContext,
+    ): Promise<DeviceRefreshResponse<string>> {
+        const state = await this.adapter.getForeignStateAsync(stateId);
+        const on = !!state?.val;
+        if (await context.showConfirmation(t(on ? 'switchOffConfirmation' : 'switchOnConfirmation', deviceName))) {
+            // not acknowledged: the value is sent to the device by the state change handler of the adapter
+            await this.adapter.setForeignStateAsync(stateId, !on, false);
+        }
+        return { refresh: 'none' };
     }
 
     private async onReadValues(deviceId: string, context: ActionContext): Promise<DeviceRefreshResponse<string>> {

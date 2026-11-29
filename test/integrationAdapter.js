@@ -40,6 +40,7 @@ tests.integration(path.join(__dirname, '..'), {
                 const sendTo = (command, message) =>
                     new Promise(resolve => harness.sendTo('tuya.0', command, message, resp => resolve(resp)));
                 const deviceId = 'testdevice0001';
+                const breakerId = 'testbreaker001';
 
                 return (async () => {
                     // a device without IP waits for its UDP broadcast, so nothing is sent into the network
@@ -72,9 +73,40 @@ tests.integration(path.join(__dirname, '..'), {
                             ],
                         },
                     });
+                    // an energy meter with a circuit switch: switched only after a confirmation
+                    await harness.objects.setObjectAsync(`tuya.0.${breakerId}`, {
+                        type: 'device',
+                        common: { name: 'Test breaker' },
+                        native: {
+                            devId: breakerId,
+                            name: 'Test breaker',
+                            productKey: 'testBreakerKey',
+                            localKey: 'fedcba9876543210',
+                            version: '3.4',
+                            schema: [
+                                {
+                                    id: 1,
+                                    code: 'forward_energy_total',
+                                    mode: 'ro',
+                                    type: 'obj',
+                                    property: { type: 'value', unit: 'kW·h', min: 0, max: 99999999, scale: 2 },
+                                },
+                                { id: 12, code: 'clear_energy', mode: 'rw', type: 'obj', property: { type: 'bool' } },
+                                { id: 16, code: 'switch', mode: 'rw', type: 'obj', property: { type: 'bool' } },
+                            ],
+                        },
+                    });
                     await harness.startAdapterAndWait();
                     // the states are created during the initialization
-                    for (let i = 0; i < 50 && !(await harness.objects.getObjectAsync(`tuya.0.${deviceId}.1`)); i++) {
+                    for (
+                        let i = 0;
+                        i < 50 &&
+                        !(
+                            (await harness.objects.getObjectAsync(`tuya.0.${deviceId}.1`)) &&
+                            (await harness.objects.getObjectAsync(`tuya.0.${breakerId}.16`))
+                        );
+                        i++
+                    ) {
                         await new Promise(resolve => setTimeout(resolve, 200));
                     }
 
@@ -83,7 +115,7 @@ tests.integration(path.join(__dirname, '..'), {
                     assert.ok(instance.actions.some(action => action.id === 'cloudSync'));
 
                     const list = await sendTo('dm:loadDevices', null);
-                    assert.strictEqual(list.total, 1);
+                    assert.strictEqual(list.total, 2);
                     const card = list.add.find(device => device.id === deviceId);
                     assert.ok(card, JSON.stringify(list));
                     assert.strictEqual(card.name, 'Test plug');
@@ -91,6 +123,7 @@ tests.integration(path.join(__dirname, '..'), {
                         card.controls.map(control => [control.id, control.type, control.stateId]),
                         [['dp_1', 'switch', `tuya.0.${deviceId}.1`]],
                     );
+                    assert.strictEqual(card.controls[0].label.de, 'Schalter 1');
                     const power = card.indicators.find(indicator => indicator.id === 'power');
                     assert.deepStrictEqual(power.value, { stateId: `tuya.0.${deviceId}.19` });
                     assert.strictEqual(power.unit, 'W');
@@ -120,6 +153,44 @@ tests.integration(path.join(__dirname, '..'), {
                     const state = await harness.states.getStateAsync(`tuya.0.${deviceId}.1`);
                     assert.strictEqual(state.val, true);
                     assert.strictEqual(state.ack, false);
+
+                    // the circuit switch is no control, its indicator triggers an action that asks first
+                    const breaker = list.add.find(device => device.id === breakerId);
+                    assert.ok(breaker, JSON.stringify(list));
+                    assert.deepStrictEqual(breaker.controls, []);
+                    const switchIndicator = breaker.indicators.find(indicator => indicator.id === 'dp_16');
+                    assert.deepStrictEqual(switchIndicator.value, { stateId: `tuya.0.${breakerId}.16` });
+                    assert.strictEqual(switchIndicator.actionId, 'switch_16');
+                    assert.ok(breaker.actions.some(action => action.id === 'switch_16'));
+
+                    const breakerDetails = await sendTo('dm:deviceDetails', breakerId);
+                    const items = breakerDetails.schema.items;
+                    assert.strictEqual(items.dp_1.label.de, 'Energie (1)');
+                    assert.strictEqual(items.dp_12.control, 'button');
+                    assert.ok(items.dp_12.confirm.text.de.includes('rückgängig'), JSON.stringify(items.dp_12));
+                    assert.strictEqual(items.dp_16.control, 'switch');
+                    assert.ok(items.dp_16.confirm.text.de.includes('Stromkreis'), JSON.stringify(items.dp_16));
+
+                    const switchId = `tuya.0.${breakerId}.16`;
+                    // cancelled: nothing is written
+                    let answer = await sendTo('dm:deviceAction', { deviceId: breakerId, actionId: 'switch_16' });
+                    assert.strictEqual(answer.type, 'confirm', JSON.stringify(answer));
+                    assert.strictEqual(
+                        answer.confirm.en,
+                        'Switch on "Test breaker"? The connected circuit will then be supplied with power again.',
+                    );
+                    answer = await sendTo('dm:actionProgress', { origin: answer.origin, confirm: false });
+                    assert.strictEqual(answer.type, 'result', JSON.stringify(answer));
+                    assert.ok(!(await harness.states.getStateAsync(switchId))?.val);
+
+                    // confirmed: switched on, not acknowledged
+                    answer = await sendTo('dm:deviceAction', { deviceId: breakerId, actionId: 'switch_16' });
+                    assert.strictEqual(answer.type, 'confirm', JSON.stringify(answer));
+                    answer = await sendTo('dm:actionProgress', { origin: answer.origin, confirm: true });
+                    assert.strictEqual(answer.type, 'result', JSON.stringify(answer));
+                    const switched = await harness.states.getStateAsync(switchId);
+                    assert.strictEqual(switched.val, true);
+                    assert.strictEqual(switched.ack, false);
                 })();
             }).timeout(60000);
         });
