@@ -25,6 +25,7 @@
     "Connection is set up again": "De verbinding wordt opnieuw opgebouwd",
     "Connection settings": "Verbindingsinstellingen",
     "credentialsNotStored": "De inloggegevens worden alleen voor de synchronisatie gebruikt en niet opgeslagen.",
+    "Current": "Stroom",
     "Data points": "Datapunten",
     "Delete device": "Apparaat verwijderen",
     "deleteDeviceConfirmation": "Het apparaat en al zijn statussen verwijderen? Apparaten die nog in het app-account staan of UDP-broadcasts versturen, worden opnieuw toegevoegd.",

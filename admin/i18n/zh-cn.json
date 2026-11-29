@@ -25,6 +25,7 @@
     "Connection is set up again": "正在重新建立连接",
     "Connection settings": "连接设置",
     "credentialsNotStored": "凭据仅用于同步，不会被保存。",
+    "Current": "电流",
     "Data points": "数据点",
     "Delete device": "删除设备",
     "deleteDeviceConfirmation": "删除该设备及其所有状态？仍在应用账户中或发送 UDP 广播的设备会被重新添加。",

@@ -25,6 +25,7 @@
     "Connection is set up again": "Połączenie jest nawiązywane ponownie",
     "Connection settings": "Ustawienia połączenia",
     "credentialsNotStored": "Dane logowania są używane tylko do synchronizacji i nie są zapisywane.",
+    "Current": "Prąd",
     "Data points": "Punkty danych",
     "Delete device": "Usuń urządzenie",
     "deleteDeviceConfirmation": "Usunąć urządzenie i wszystkie jego stany? Urządzenia, które nadal są na koncie aplikacji lub wysyłają rozgłoszenia UDP, zostaną dodane ponownie.",

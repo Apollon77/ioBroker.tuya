@@ -525,7 +525,10 @@ export class TuyaDeviceManagement extends DeviceManagement<TuyaDeviceManagerAdap
                 item.control = 'select';
             } else if (obj.common.type === 'number') {
                 item.control = 'number';
-            } else if (obj.common.type === 'string' && !(obj.common as { encoding?: string }).encoding) {
+            } else if (
+                obj.common.type === 'string' &&
+                (obj.native as { property?: { type?: string } })?.property?.type !== 'raw'
+            ) {
                 item.control = 'input';
             }
         }

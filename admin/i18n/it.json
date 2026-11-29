@@ -25,6 +25,7 @@
     "Connection is set up again": "La connessione viene ristabilita",
     "Connection settings": "Impostazioni di connessione",
     "credentialsNotStored": "Le credenziali vengono usate solo per la sincronizzazione e non vengono salvate.",
+    "Current": "Corrente",
     "Data points": "Punti dati",
     "Delete device": "Elimina dispositivo",
     "deleteDeviceConfirmation": "Eliminare il dispositivo e tutti i suoi stati? I dispositivi ancora presenti nell'account dell'app o che inviano broadcast UDP vengono aggiunti di nuovo.",

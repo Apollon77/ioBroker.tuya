@@ -61,6 +61,14 @@ tests.integration(path.join(__dirname, '..'), {
                                     type: 'obj',
                                     property: { type: 'value', unit: 'W', min: 0, max: 99999, scale: 1 },
                                 },
+                                {
+                                    id: 18,
+                                    code: 'cur_current',
+                                    mode: 'ro',
+                                    type: 'obj',
+                                    property: { type: 'value', unit: 'mA', min: 0, max: 30000, scale: 0 },
+                                },
+                                { id: 17, code: 'alarm_set_1', mode: 'rw', type: 'raw', property: { type: 'raw' } },
                             ],
                         },
                     });
@@ -86,6 +94,14 @@ tests.integration(path.join(__dirname, '..'), {
                     const power = card.indicators.find(indicator => indicator.id === 'power');
                     assert.deepStrictEqual(power.value, { stateId: `tuya.0.${deviceId}.19` });
                     assert.strictEqual(power.unit, 'W');
+                    // all texts are translated
+                    for (const indicator of card.indicators) {
+                        assert.strictEqual(
+                            Object.keys(indicator.tooltip).length,
+                            11,
+                            JSON.stringify(indicator.tooltip),
+                        );
+                    }
                     assert.deepStrictEqual(
                         card.actions.map(action => action.id),
                         ['poll', 'reconnect', 'settings', 'delete'],
@@ -96,6 +112,8 @@ tests.integration(path.join(__dirname, '..'), {
                     assert.strictEqual(details.schema.items.dp_1.oid, `tuya.0.${deviceId}.1`);
                     assert.strictEqual(details.schema.items.dp_1.control, 'switch');
                     assert.strictEqual(details.schema.items.version.data, '3.3');
+                    // base64 data is not edited in the details
+                    assert.strictEqual(details.schema.items.dp_17.control, undefined);
 
                     // the control writes the state not acknowledged, the adapter sends it to the device
                     await sendTo('dm:deviceControl', { deviceId, controlId: 'dp_1', state: true });

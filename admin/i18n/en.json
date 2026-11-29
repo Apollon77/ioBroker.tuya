@@ -25,6 +25,7 @@
     "Connection is set up again": "Connection is set up again",
     "Connection settings": "Connection settings",
     "credentialsNotStored": "The credentials are only used for the synchronization and are not stored.",
+    "Current": "Current",
     "Data points": "Data points",
     "Delete device": "Delete device",
     "deleteDeviceConfirmation": "Delete the device and all its states? Devices that are still in the app account or send UDP broadcasts are added again.",

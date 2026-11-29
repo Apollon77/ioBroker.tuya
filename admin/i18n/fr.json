@@ -25,6 +25,7 @@
     "Connection is set up again": "La connexion est rétablie",
     "Connection settings": "Paramètres de connexion",
     "credentialsNotStored": "Les identifiants ne servent qu'à la synchronisation et ne sont pas enregistrés.",
+    "Current": "Courant",
     "Data points": "Points de données",
     "Delete device": "Supprimer l'appareil",
     "deleteDeviceConfirmation": "Supprimer l'appareil et tous ses états ? Les appareils encore présents dans le compte de l'application ou qui envoient des diffusions UDP sont ajoutés à nouveau.",

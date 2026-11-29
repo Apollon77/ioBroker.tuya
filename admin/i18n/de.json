@@ -25,6 +25,7 @@
     "Connection is set up again": "Die Verbindung wird neu aufgebaut",
     "Connection settings": "Verbindungseinstellungen",
     "credentialsNotStored": "Die Zugangsdaten werden nur für die Synchronisierung verwendet und nicht gespeichert.",
+    "Current": "Strom",
     "Data points": "Datenpunkte",
     "Delete device": "Gerät löschen",
     "deleteDeviceConfirmation": "Das Gerät und alle seine Zustände löschen? Geräte, die noch im App-Konto sind oder UDP-Broadcasts senden, werden wieder angelegt.",
