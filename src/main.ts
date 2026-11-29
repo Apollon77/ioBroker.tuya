@@ -1997,7 +1997,12 @@ class TuyaAdapter extends utils.Adapter {
                 // try to auto init devices when known already by using proxy
                 if (this.adapterInitDone) {
                     for (const deviceId of Object.keys(this.knownDevices)) {
-                        if (!this.knownDevices[deviceId].localKey || this.knownDevices[deviceId].device) {
+                        // devices that were connected without a protocol version (IP from the cloud, no UDP yet)
+                        // are checked too: the broadcast tells the version (#747, #761)
+                        if (
+                            !this.knownDevices[deviceId].localKey ||
+                            (this.knownDevices[deviceId].device && this.knownDevices[deviceId].version)
+                        ) {
                             continue;
                         }
                         this.checkDiscoveredEncryptedDevices(deviceId).catch(err =>
@@ -2064,6 +2069,13 @@ class TuyaAdapter extends utils.Adapter {
             }
             if (payload.gwId === deviceId) {
                 this.discoveredEncryptedDevices[String(payload.ip)] = true;
+                if (this.knownDevices[deviceId].device && !this.knownDevices[deviceId].version) {
+                    // the device was connected with an unknown protocol version, which does not work for 3.2+
+                    this.log.info(
+                        `${deviceId}: Protocol version ${payload.version} found in UDP broadcast, connect again with it`,
+                    );
+                    this.disconnectDevice(deviceId);
+                }
                 await this.initDevice(payload.gwId, payload.productKey, payload, ['name'], true, callback);
                 return true;
             }
