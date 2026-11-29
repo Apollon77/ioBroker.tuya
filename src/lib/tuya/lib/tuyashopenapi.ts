@@ -109,8 +109,18 @@ export class TuyaSHOpenAPI {
             password: md5pwd,
             schema: this.appSchema,
         });
-        // as in JS: throws if the login failed (no result)
-        const { access_token, refresh_token, uid, expire_time, platform_url } = res!.result;
+        if (!res?.result) {
+            // before, this ended in "Cannot destructure property 'access_token' of 'res.result'" (#766, #760)
+            const reason = res ? `${res.msg || 'no result'}${res.code ? ` (code ${res.code})` : ''}` : 'no answer';
+            throw new Error(
+                `Login at the Tuya IoT platform failed: ${reason}. ${
+                    res?.code === 1004
+                        ? 'Please check the app type, the username and the password of the app account that is linked to the IoT platform project.'
+                        : 'Please check the Access-ID/Access-Secret and the account linked to the IoT platform project.'
+                }`,
+            );
+        }
+        const { access_token, refresh_token, uid, expire_time, platform_url } = res.result;
         this.endpoint = platform_url ? platform_url : this.endpoint;
         this.tokenInfo = {
             access_token: access_token,
