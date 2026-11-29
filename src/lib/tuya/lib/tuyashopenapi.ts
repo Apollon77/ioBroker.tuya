@@ -1,10 +1,11 @@
+import { randomUUID } from 'node:crypto';
+
 import axios, { type Method } from 'axios';
 import Crypto from 'crypto-js';
-import { v1 as uuidV1 } from 'uuid';
 
 import { CountryUtil } from '../util/countryutil';
 
-const nonce = uuidV1();
+const nonce = randomUUID();
 
 /** Receives the debug output of the API */
 export interface OpenApiLogger {

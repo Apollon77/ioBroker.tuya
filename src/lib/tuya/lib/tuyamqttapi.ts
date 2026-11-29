@@ -1,12 +1,11 @@
-import { createDecipheriv } from 'node:crypto';
+import { createDecipheriv, randomUUID } from 'node:crypto';
 
 import CryptoJS from 'crypto-js';
 import { connect, type MqttClient } from 'mqtt';
-import { v1 as uuidV1 } from 'uuid';
 
 import type { OpenApiLogger, OpenApiResponse, TuyaSHOpenAPI } from './tuyashopenapi';
 
-const LINK_ID = uuidV1();
+const LINK_ID = randomUUID();
 const GCM_TAG_LENGTH = 16;
 
 /** Access data for the MQTT broker of the Tuya IoT platform */
