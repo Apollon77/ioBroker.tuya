@@ -1,3 +1,5 @@
+// must be loaded before @tuyapi/cloud: disables the retries of got that crash Node.js 24 (#760)
+import './gotNoRetry';
 import Cloud from '@tuyapi/cloud';
 
 import type {

@@ -30,6 +30,7 @@
   "dependencies": {
     "@apollon/iobroker-tools": "^0.2.1",
     "@iobroker/adapter-core": "^3.4.3",
+    "@iobroker/dm-utils": "^3.2.1",
     "@tuyapi/cloud": "^0.6.2",
     "axios": "^1.21.1",
     "crypto-js": "^4.2.0",
