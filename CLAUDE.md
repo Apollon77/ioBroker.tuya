@@ -18,13 +18,13 @@ npm run lint                              # eslint (@iobroker/eslint-config, fla
 npx eslint -c eslint.config.mjs --fix src # autofix + prettier formatting
 
 npm run test:package                      # validates package.json / io-package.json / admin JSON (fast)
-npm run test:integration                  # starts a real js-controller + adapter instance, tests sendTo
+npm run test:integration                  # starts a real js-controller + adapter instance, tests sendTo and the device manager
 npx mocha test/integrationAdapter --exit --grep "getDeviceInfo"   # single test
 npm run translate                         # fills missing translations from admin/i18n/en.json
 npm run release-patch                     # @alcalzone/release-script, moves README changelog into io-package news
 ```
 
-There is deliberately **no `prepare` script** — `npm ci`/`npm install` does not build. Run `npm run build` yourself after a fresh checkout and before starting the adapter or the tests. Because `build/` is neither committed nor built on install, `common.nogit` is `true` in `io-package.json`: the adapter can only be installed from npm, not from GitHub. The integration test requires that **no** js-controller is running on the machine, otherwise it aborts with "JS-Controller is already running!".
+There is deliberately **no `prepare` script** — `npm ci`/`npm install` does not build. Run `npm run build` yourself after a fresh checkout and before starting the adapter or the tests. Because `build/` is neither committed nor built on install, `common.nogit` is `true` in `io-package.json`: the adapter can only be installed from npm, not from GitHub. The integration test requires that **no** js-controller is running on the machine, otherwise it aborts with "JS-Controller is already running!". All tests of one `suite()` share the harness and the running adapter, so a test that needs objects before the adapter starts gets its own suite.
 
 ## Architecture
 
@@ -37,6 +37,8 @@ There is deliberately **no `prepare` script** — `npm ci`/`npm install` does no
 | `src/lib/enhanced_logic.ts` | additional states calculated from datapoints (RGB/HSV colours, phase/AC/DC data, bitmaps, ...) |
 | `src/lib/color_tools.ts` | RGB/HSL/HSV conversion for the enhanced colour states |
 | `src/lib/appcloud.ts` | `AppCloud` - the Tuya app cloud client (login, locations, devices, schemas, scenes, groups, IR codes, set) |
+| `src/lib/gotNoRetry.ts` | replaces the `got` 11 instance of `@tuyapi/cloud` by one without retries (its retries crash Node.js 24, #760); imported by `appcloud.ts` before `@tuyapi/cloud` |
+| `src/lib/deviceManager.ts` | `TuyaDeviceManagement` - the device manager (`@iobroker/dm-utils`) |
 | `src/lib/tuya/lib/tuyashopenapi.ts` | `TuyaSHOpenAPI` - Tuya IoT platform REST client, only used to get the MQTT access |
 | `src/lib/tuya/lib/tuyamqttapi.ts` | `TuyaOpenMQ` - MQTT client of the Tuya IoT platform |
 | `src/lib/tuya/util/countryutil.ts` | IoT platform endpoint by phone country code |
@@ -103,6 +105,16 @@ The dialog uses own commands, handled in `onMessage()` before the legacy ones:
 The legacy commands `startProxy`, `cloudSync`, `stopProxy`, `getProxyResult`, `getDeviceInfo` of the old HTML dialog are kept with unchanged answers (`{ result, error }`).
 
 Credentials: `cloudUsername`/`cloudPassword` are only stored if `storeCloudCredentials` is checked; otherwise the dialog shows the not stored fields `_cloudUsername`/`_cloudPassword` (attributes starting with `_` are not saved) and `onChange.calculateFunc` moves the values between both pairs. The hidden `app*` session fields are reset by `onChange.calculateFunc` when the credentials change or `_reInitializeAppData` is checked — this mirrors the `save()` of the old HTML dialog, so the **schema order** of these items matters (`_cloud*` before `cloud*` before `app*`). `cloudPassword`, `iotCloudAccessId` and `iotCloudAccessSecret` are in `encryptedNative`/`protectedNative` — do not add `"encrypted": true` in the dialog.
+
+### Device manager
+
+`TuyaDeviceManagement` (`src/lib/deviceManager.ts`, `common.supportedMessages.deviceManager`) answers the `dm:*` messages; `onMessage()` ignores them. It is created in the constructor, `init()` (translations) runs at the start of `onReady()` because `I18n.init()` reads the system language from the objects. The texts are keys of `admin/i18n/<lang>.json` (`I18n` of adapter-core with root `admin/`).
+
+- Cards: one per device (`tuya.<i>.<devId>`), device group (`groups.<id>`) and scene (`scenes.<id>`), built from the objects of the instance. Datapoints are recognized by `native.code` of their state object (switches, brightness sliders, indicators for power/voltage/current/energy/temperature/humidity, battery); energy meters without `cur_*` use the enhanced `<phase_a>-power/-voltage/-current` states. All `stateId`s are full IDs (the GUI subscribes them).
+- Controls, scene buttons and the details panel write the states **not acknowledged**, so the existing `objectHelper` callbacks do the work (local/cloud write, scene trigger, `noLocalConnection`).
+- Everything else goes through the public methods of the adapter listed in `TuyaDeviceManagerAdapter` (`getDeviceConnectionInfo`, `reconnectDevice`, `readDeviceValues`, `setDeviceConnection`, `removeDevice`, `syncWithAppCloud`, `hasAppCloud`).
+- `removeDevice()` keeps the `knownDevices` entry (stopped, `noLocalConnection`, empty `dpIdList`): the event handlers of the tuyapi device still use it. It also clears the cache of `objectHelper.adapterObjects`, else a device created again (UDP broadcast, cloud sync) would not get its objects.
+- No rename action: the names come from the cloud sync.
 
 ### Misc conventions
 

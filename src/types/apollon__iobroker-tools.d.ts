@@ -47,6 +47,9 @@ declare module '@apollon/iobroker-tools' {
 
         /** Dispatches a not acknowledged state change to the callback registered for the state */
         handleStateChange(id: string, state: ioBroker.State | null | undefined): void;
+
+        /** Cache of the objects written in this run (ID without namespace): an unchanged object is not written again */
+        adapterObjects: Record<string, ObjectHelperObject>;
     }
 
     export const objectHelper: ObjectHelper;

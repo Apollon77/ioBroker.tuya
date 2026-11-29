@@ -16,6 +16,7 @@ import TuyaDevice from 'tuyapi';
 import { CommandType, MessageParser, type Packet } from 'tuyapi/lib/message-parser.js';
 
 import type * as AppCloudModule from './lib/appcloud';
+import { TuyaDeviceManagement, type DeviceConnectionInfo, type DeviceConnectionSettings } from './lib/deviceManager';
 import { getBitmapLogic, getEnhancedLogic, type EnhancedState } from './lib/enhanced_logic';
 import { getObjectsForData, getObjectsForSchema, isHalfDegreeDatapoint, SchemaMapper } from './lib/mapper';
 import type * as TuyaMqttApiModule from './lib/tuya/lib/tuyamqttapi';
@@ -173,6 +174,8 @@ class TuyaAdapter extends utils.Adapter {
     private schemaCleanupInterval: ioBroker.Interval | null | undefined = null;
     private sentry: SentryObject | null = null;
     private readonly mapper: SchemaMapper;
+    /** Answers the `dm:*` messages of the device manager tab of admin */
+    private readonly deviceManagement: TuyaDeviceManagement;
     private readonly translations: Partial<Record<ioBroker.Languages, Record<string, string>>> = {};
 
     public constructor(options: Partial<utils.AdapterOptions> = {}) {
@@ -182,6 +185,7 @@ class TuyaAdapter extends utils.Adapter {
         });
 
         this.mapper = new SchemaMapper(message => this.log.warn(message));
+        this.deviceManagement = new TuyaDeviceManagement(this);
 
         this.on('unload', callback => this.onUnload(callback));
         this.on('stateChange', (id, state) => this.onStateChange(id, state));
@@ -2178,6 +2182,10 @@ class TuyaAdapter extends utils.Adapter {
     }
 
     private onMessage(msg: ioBroker.Message): void {
+        if (msg.command?.startsWith('dm:')) {
+            // answered by the device manager (src/lib/deviceManager.ts)
+            return;
+        }
         this.log.debug(`Message: ${JSON.stringify(msg)}`);
         switch (msg.command) {
             // commands of the admin dialog (admin/jsonConfig.json)
@@ -2776,6 +2784,151 @@ class TuyaAdapter extends utils.Adapter {
         );
     }
 
+    // ---------------------------------------------------------------------------------------------
+    // Used by the device manager (src/lib/deviceManager.ts)
+
+    public getDeviceConnectionInfo(deviceId: string): DeviceConnectionInfo | null {
+        const known = this.knownDevices[deviceId];
+        if (!known) {
+            return null;
+        }
+        return {
+            connected: !!known.connected,
+            noLocalConnection: !!known.noLocalConnection,
+            ip: known.ip || '',
+            version: known.version || '',
+            localKey: known.localKey || '',
+            meshId: known.meshId || '',
+        };
+    }
+
+    public hasAppCloud(): boolean {
+        return !!this.appCloudApi;
+    }
+
+    public reconnectDevice(deviceId: string): boolean {
+        const known = this.knownDevices[deviceId];
+        if (!known || known.meshId || known.noLocalConnection) {
+            return false;
+        }
+        this.log.info(`${deviceId}: Connect again (device manager)`);
+        if (known.retryTimeout) {
+            this.clearTimeout(known.retryTimeout);
+            known.retryTimeout = null;
+        }
+        known.connectRetries = 0;
+        if (known.device && !known.connected) {
+            // a connection attempt may be running: tuyapi returns it instead of starting a second one
+            known.errorcount = 0;
+            this.handleReconnect(deviceId, 500);
+        } else {
+            // tuyapi reports the disconnect synchronously, so the new device gets no events of the old one
+            this.disconnectDevice(deviceId);
+            known.errorcount = 0;
+            this.connectDevice(deviceId);
+        }
+        return true;
+    }
+
+    public readDeviceValues(deviceId: string): 'local' | 'cloud' | null {
+        const known = this.knownDevices[deviceId];
+        if (!known?.dpIdList?.length) {
+            return null;
+        }
+        const physicalId = known.meshId || deviceId;
+        const physical = this.knownDevices[physicalId];
+        const locally = !!(physical?.device && physical.connected && !physical.noLocalConnection);
+        if (locally) {
+            // a sub device is polled with its gateway, as after a write
+            this.pollDevice(physicalId, 500);
+            if (physicalId === deviceId) {
+                return 'local';
+            }
+        }
+        if (this.appCloudApi) {
+            this.scheduleCloudGroupValueUpdate(this.cloudDeviceGroups[deviceId], 500, true);
+            return 'cloud';
+        }
+        return locally ? 'local' : null;
+    }
+
+    public async setDeviceConnection(deviceId: string, settings: DeviceConnectionSettings): Promise<void> {
+        const known = this.knownDevices[deviceId];
+        if (!known || known.meshId) {
+            throw new Error(`${deviceId} has no own connection`);
+        }
+        if (settings.ip && !IP_REGEX.test(settings.ip)) {
+            throw new Error(`Invalid IP address: ${settings.ip}`);
+        }
+        const keyChanged = settings.localKey !== (known.localKey || '');
+        if (settings.ip === (known.ip || '') && settings.version === (known.version || '') && !keyChanged) {
+            return;
+        }
+        this.log.info(
+            `${deviceId}: Connection settings changed (device manager): IP=${settings.ip || '-'}, Version=${settings.version || 'auto'}${keyChanged ? ', new local key' : ''}`,
+        );
+        known.ip = settings.ip || undefined;
+        known.version = settings.version || undefined;
+        known.localKey = settings.localKey || undefined;
+        known.data.ip = settings.ip;
+        known.data.version = settings.version;
+        known.data.localKey = settings.localKey;
+        await this.extendObjectAsync(deviceId, {
+            native: { ip: settings.ip, version: settings.version, localKey: settings.localKey },
+        });
+        // initDevice() prefers the IP of the state
+        await this.setStateAsync(`${deviceId}.ip`, settings.ip, true);
+        if (!known.noLocalConnection) {
+            if (known.retryTimeout) {
+                this.clearTimeout(known.retryTimeout);
+                known.retryTimeout = null;
+            }
+            this.disconnectDevice(deviceId);
+            known.errorcount = 0;
+            known.connectRetries = 0;
+            this.connectDevice(deviceId);
+        }
+    }
+
+    public async removeDevice(deviceId: string): Promise<void> {
+        const known = this.knownDevices[deviceId];
+        if (known) {
+            this.log.info(`${deviceId}: Device deleted (device manager)`);
+            // The entry stays: the events of the tuyapi device (e.g. of a running connection attempt) still use it.
+            // A device that is still in the network is initialized again by its next UDP broadcast.
+            known.noLocalConnection = true;
+            known.dpIdList = [];
+            this.disconnectDevice(deviceId);
+            if (known.retryTimeout) {
+                this.clearTimeout(known.retryTimeout);
+                known.retryTimeout = null;
+            }
+            if (known.meshId && known.cid && this.nodeToDeviceMap[known.meshId]) {
+                delete this.nodeToDeviceMap[known.meshId][known.cid];
+            }
+            delete this.cloudDeviceGroups[deviceId];
+        }
+        await this.delObjectAsync(deviceId, { recursive: true });
+        // else objectHelper thinks that the objects still exist when the device is created again
+        for (const id of Object.keys(objectHelper.adapterObjects)) {
+            if (id === deviceId || id.startsWith(`${deviceId}.`)) {
+                delete objectHelper.adapterObjects[id];
+            }
+        }
+    }
+
+    public async syncWithAppCloud(): Promise<SyncResult> {
+        if (!this.appCloudApi) {
+            throw new Error('Not logged in at the app cloud');
+        }
+        this.log.info('Sync devices with the app cloud (device manager)');
+        let result: SyncResult = { deviceCount: 0, schemaCount: 0 };
+        await this.receiveCloudDevices(this.appCloudApi, false, syncResult => {
+            result = syncResult;
+        });
+        return result;
+    }
+
     private async cloudLogin(
         username: string,
         password: string,
@@ -3320,6 +3473,7 @@ class TuyaAdapter extends utils.Adapter {
 
     private async onReady(): Promise<void> {
         this.setConnected(false);
+        await this.deviceManagement.init();
 
         this.mitm = require('http-mitm-proxy');
 

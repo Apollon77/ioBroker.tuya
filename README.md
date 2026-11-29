@@ -127,6 +127,18 @@ The triggering is then send to the cloud.
 The adapter also reads out defined groups and creates corresponding states in the adapter. The group value is also polled from cloud and updated in the adapter.
 When controlling groups this also is done via the cloud because else the group status will run out of sync.
 
+## Device manager
+The tab "Devices" of the admin (device manager) shows one card per device, device group and scene:
+* the connection state (sub devices show the one of their gateway) and the battery level
+* the most important values: power, voltage, current, energy, temperature and humidity
+* switches and brightness sliders to control the device directly
+* the actions "Read values now", "Connect again", "Connection settings" (IP address, protocol version, local key and "Do not connect locally") and "Delete device"
+* the details with all datapoints of the device
+
+The button "Sync with app cloud" in the toolbar reads the devices, local keys and schemas from the app account again (only with stored app cloud credentials).
+
+A deleted device is created again if it is still in the app account (on the next cloud sync) or if it still sends UDP broadcasts in the network.
+
 ## Converted/Enhanced Datapoints
 
 The data from some datapoints are encoded and so needs to be decrypted and re-encrypted if allowed to change.
@@ -194,6 +206,7 @@ Send the log with reference to the generated GitHub issue to iobroker@fischer-ka
 * (@GermanBluefox) Fixed the hanging initialization or cloud sync when a device could not be initialized
 * (@GermanBluefox) Fixed that a failed cloud sync could answer a later sync request with a wrong result
 * (@GermanBluefox) Devices that are given up after too many connection errors are now tried again (after 5 minutes, then up to every hour), also without UDP broadcast
+* (@GermanBluefox) Added the device manager: cards for the devices, device groups and scenes with switches, values and actions (read values, connect again, connection settings, delete) and a cloud sync
 
 ### 3.18.2 (2026-08-25)
 * (@Apollon77) Removes the http-mitm-proxy patching because no longer needed
