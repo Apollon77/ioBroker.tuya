@@ -50,7 +50,7 @@
     "@alcalzone/release-script-plugin-license": "^5.2.2",
     "@iobroker/adapter-dev": "^1.5.0",
     "@iobroker/dev-server": "^0.8.0",
-    "@iobroker/testing": "^5.3.0",
+    "@iobroker/testing": "^6.3.4",
     "chai": "^4.5.0",
     "mocha": "^11.8.0"
   },
