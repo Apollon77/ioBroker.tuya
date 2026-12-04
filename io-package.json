@@ -130,6 +130,7 @@
     ],
     "platform": "Javascript/Node.js",
     "mode": "daemon",
+    "declareUsedResources": true,
     "icon": "tuya.png",
     "messagebox": true,
     "enabled": true,

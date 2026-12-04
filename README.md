@@ -177,6 +177,9 @@ When there are issues with the Tuya App Cloud synchronisation then additional lo
 Send the log with reference to the generated GitHub issue to iobroker@fischer-ka.de
 
 ## Changelog
+### **WORK IN PROGRESS**
+* (@GermanBluefox) The used UDP ports 6666 and 6667 are reported to js-controller 8, which warns when a port is used twice
+
 ### 3.18.2 (2026-08-25)
 * (@Apollon77) Removes the http-mitm-proxy patching because no longer needed
 

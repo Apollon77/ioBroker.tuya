@@ -22,6 +22,7 @@ const finalhandler = require('finalhandler');
 let mitm;
 
 const enhancedDpLogic = require('./lib/enhanced_logic.js');
+const { registerUsedResource } = require('./lib/usedResources');
 const crypto = require('crypto');
 const UDP_KEY_STRING = 'yGAdlopoPVldABfn';
 const UDP_KEY = crypto.createHash('md5').update(UDP_KEY_STRING, 'utf8').digest();
@@ -1348,6 +1349,7 @@ function discoverLocalDevices() {
     server.on('listening', function () {
         //const address = server.address();
         adapter.log.info('Listen for local Tuya devices on port 6666');
+        registerUsedResource(adapter, 'udpPort', { port: 6666 }).catch(() => {});
     });
     const normalParser = new MessageParser({version: 3.1});
     server.on('message', async (message, remote) => {
@@ -1372,6 +1374,7 @@ function discoverLocalDevices() {
     serverEncrypted.on('listening', () => {
         //const address = server.address();
         adapter.log.info('Listen for encrypted local Tuya devices on port 6667');
+        registerUsedResource(adapter, 'udpPort', { port: 6667 }).catch(() => {});
     });
     serverEncrypted.on('message',  (message, remote) =>  {
         if (!discoveredEncryptedDevices[remote.address]) {
