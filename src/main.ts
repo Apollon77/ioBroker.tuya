@@ -2051,12 +2051,46 @@ class TuyaAdapter extends utils.Adapter {
         }
     }
 
+    /**
+     * Reports a UDP port of the discovery to js-controller 8, which lists the used ports of the host.
+     * Does nothing on older js-controller versions. Never rejects.
+     */
+    private async reportUsedUdpPort(port: number): Promise<void> {
+        if (!this.supportsFeature('CONTROLLER_USED_RESOURCES')) {
+            return;
+        }
+        try {
+            await this.registerUsedResource('udpPort', { port, family: 4 });
+        } catch (err) {
+            this.log.warn(`Cannot report the used UDP port ${port} to js-controller: ${err.message}`);
+        }
+    }
+
+    /**
+     * Logs which instance holds a UDP port of the discovery that could not be bound, as far as js-controller 8
+     * knows it. Does nothing on older js-controller versions. Never rejects.
+     */
+    private async logUdpPortHolder(port: number): Promise<void> {
+        if (!this.supportsFeature('CONTROLLER_USED_RESOURCES')) {
+            return;
+        }
+        try {
+            const holders = await this.checkUsedResource('udpPort', { port, family: 4 });
+            if (holders.length) {
+                this.log.warn(`UDP port ${port} is used by ${holders.map(holder => holder.instance).join(', ')}`);
+            }
+        } catch (err) {
+            this.log.debug(`Cannot check who uses the UDP port ${port}: ${err.message}`);
+        }
+    }
+
     private discoverLocalDevices(): void {
         const server = createSocket('udp4');
         this.server = server;
         server.on('listening', () => {
             //const address = server.address();
             this.log.info('Listen for local Tuya devices on port 6666');
+            void this.reportUsedUdpPort(6666);
         });
         const normalParser = new MessageParser({ version: 3.1 });
         server.on('message', (message, remote) => {
@@ -2081,6 +2115,9 @@ class TuyaAdapter extends utils.Adapter {
         });
         server.on('error', err => {
             this.log.warn(`Can not Listen for UDP packages: ${err}`);
+            if ('code' in err && err.code === 'EADDRINUSE') {
+                void this.logUdpPortHolder(6666);
+            }
         });
         server.bind(6666);
 
@@ -2090,6 +2127,7 @@ class TuyaAdapter extends utils.Adapter {
         serverEncrypted.on('listening', () => {
             //const address = server.address();
             this.log.info('Listen for encrypted local Tuya devices on port 6667');
+            void this.reportUsedUdpPort(6667);
         });
         serverEncrypted.on('message', (message, remote) => {
             if (!this.discoveredEncryptedDevices[remote.address]) {
@@ -2118,6 +2156,9 @@ class TuyaAdapter extends utils.Adapter {
         });
         serverEncrypted.on('error', err => {
             this.log.warn(`Can not Listen for Encrypted UDP packages: ${err}`);
+            if ('code' in err && err.code === 'EADDRINUSE') {
+                void this.logUdpPortHolder(6667);
+            }
         });
         serverEncrypted.bind(6667);
     }

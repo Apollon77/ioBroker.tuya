@@ -24,7 +24,7 @@ npm run translate                         # fills missing translations from admi
 npm run release-patch                     # @alcalzone/release-script, moves README changelog into io-package news
 ```
 
-There is deliberately **no `prepare` script** — `npm ci`/`npm install` does not build. Run `npm run build` yourself after a fresh checkout and before starting the adapter or the tests. Because `build/` is neither committed nor built on install, `common.nogit` is `true` in `io-package.json`: the adapter can only be installed from npm, not from GitHub. The integration test requires that **no** js-controller is running on the machine, otherwise it aborts with "JS-Controller is already running!". All tests of one `suite()` share the harness and the running adapter, so a test that needs objects before the adapter starts gets its own suite.
+There is deliberately **no `prepare` script** — `npm ci`/`npm install` does not build. Run `npm run build` yourself after a fresh checkout and before starting the adapter or the tests. Because `build/` is neither committed nor built on install, `common.nogit` is `true` in `io-package.json`: the adapter can only be installed from npm, not from GitHub. The integration test requires that **no** js-controller is running on the machine, otherwise it aborts with "JS-Controller is already running!". All tests of one `suite()` share the harness and the running adapter, so a test that needs objects before the adapter starts gets its own suite. The test installation in `$TMPDIR/test-iobroker.tuya` keeps its database between runs, so a change of `common` in `io-package.json` reaches the instance object only after deleting that directory.
 
 ## Architecture
 
@@ -125,6 +125,7 @@ Credentials: `cloudUsername`/`cloudPassword` are only stored if `storeCloudCrede
 - The connection settings of the device manager never send the local key to the browser: an empty key field keeps the stored key, a new key must have 16 characters.
 - Always use `this.setTimeout` / `this.setInterval` / `this.delay` (adapter-core, auto-cleared on unload), never the globals. The only exception is the 3 s delayed `callback` in `onUnload()`: adapter-core refuses timers while unloading.
 - `TuyaOpenMQ` gets `this.delay` injected for its 2 h reconnect loop.
+- The UDP discovery ports 6666/6667 are reported to js-controller 8 (`reportUsedUdpPort()`, `common.declareUsedResources`); if a port is in use, `logUdpPortHolder()` asks the host who holds it; the proxy ports are not, the proxy only runs for some minutes.
 - `connected` is a property of the adapter class — the state of `info.connection` is kept in `connectionState`.
 - `main.ts` exports a factory when required (compact mode) and self-starts when run directly.
 - Intentional legacy quirks are commented in the code (e.g. device states of devices without schema are read-only, `getEnhancedLogic()` compares the datapoint ID strictly, logging of `[object Object]` for multiple dps).

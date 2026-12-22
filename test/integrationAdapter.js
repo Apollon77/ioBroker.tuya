@@ -28,6 +28,32 @@ async function waitFor(check, what) {
     assert.fail(`Timeout waiting for ${what}`);
 }
 
+/**
+ * Answers the messages of the adapter to its host in place of the host process, which the harness does not run.
+ *
+ * @param harness the test harness
+ * @param answer returns the answer of the host to a message
+ * @returns the received messages
+ */
+async function answerAsHost(harness, answer) {
+    const hostId = `system.host.${harness.getAdapterHostName()}`;
+    const messages = new Array();
+    harness.on('stateChange', (id, state) => {
+        if (id !== `messagebox.${hostId}` || !state?.callback) {
+            return;
+        }
+        messages.push(state);
+        harness.dbConnection.pushMessage(state.from, {
+            command: state.command,
+            message: answer(state),
+            from: hostId,
+            callback: { ...state.callback, ack: true },
+        });
+    });
+    await harness.dbConnection.subscribeMessage(hostId);
+    return messages;
+}
+
 // Start a real js-controller and this adapter - See https://github.com/ioBroker/testing for details
 tests.integration(path.join(__dirname, '..'), {
     defineAdditionalTests({ suite }) {
@@ -351,6 +377,65 @@ tests.integration(path.join(__dirname, '..'), {
                     await harness.startAdapterAndWait();
                     await waitFor(() => isUdpPortInUse(6666), 'the UDP discovery');
                 })();
+            }).timeout(60000);
+        });
+
+        suite('Test used resources', getHarness => {
+            it('the UDP ports of the discovery should be reported to the host', () => {
+                const harness = getHarness();
+                return (async () => {
+                    const instance = await harness.objects.getObjectAsync('system.adapter.tuya.0');
+                    assert.strictEqual(instance.common.declareUsedResources, true);
+
+                    const messages = await answerAsHost(harness, () => ({}));
+                    await harness.startAdapterAndWait();
+                    const registered = () => messages.filter(msg => msg.command === 'registerUsedResource');
+                    await waitFor(() => registered().length === 2, 'the registration of both ports');
+                    assert.deepStrictEqual(
+                        registered()
+                            .map(({ message: { type, data, instance } }) => ({ type, data, instance }))
+                            .sort((a, b) => a.data.port - b.data.port),
+                        [
+                            { type: 'udpPort', data: { port: 6666, family: 4 }, instance: 'tuya.0' },
+                            { type: 'udpPort', data: { port: 6667, family: 4 }, instance: 'tuya.0' },
+                        ],
+                    );
+                })();
+            }).timeout(60000);
+        });
+
+        suite('Test used UDP port', getHarness => {
+            it('the log should name the instance that holds a UDP port of the discovery', () => {
+                const harness = getHarness();
+                const socket = dgram.createSocket('udp4');
+                return (async () => {
+                    await new Promise((resolve, reject) => {
+                        socket.once('error', reject);
+                        socket.bind(6667, resolve);
+                    });
+                    const messages = await answerAsHost(harness, msg =>
+                        msg.command === 'checkUsedResource'
+                            ? {
+                                  conflicts: [
+                                      {
+                                          type: 'udpPort',
+                                          data: msg.message.data,
+                                          instance: 'other.0',
+                                          ts: Date.now(),
+                                          isBlocked: true,
+                                      },
+                                  ],
+                              }
+                            : {},
+                    );
+                    await harness.startAdapterAndWait();
+                    await waitFor(() => harness.hasLog('UDP port 6667 is used by other.0'), 'the holder in the log');
+                    const checks = messages.filter(msg => msg.command === 'checkUsedResource');
+                    assert.deepStrictEqual(
+                        checks.map(({ message: { type, data } }) => ({ type, data })),
+                        [{ type: 'udpPort', data: { port: 6667, family: 4 } }],
+                    );
+                })().finally(() => socket.close());
             }).timeout(60000);
         });
 
