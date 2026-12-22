@@ -195,7 +195,7 @@ Send the log with reference to the generated GitHub issue to iobroker@fischer-ka
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 4.0.0 (2026-12-22)
 * (@GermanBluefox) BREAKING: Node.js 22, js-controller 6.0.11 and admin 7.0.0 are required at least
 * (@GermanBluefox) Fixed the proxy synchronization with http-mitm-proxy 1.x
 * (@GermanBluefox) Fixed the cloud relogin after too many polling errors
@@ -249,24 +249,6 @@ Send the log with reference to the generated GitHub issue to iobroker@fischer-ka
 * (Apollon77) Improves stability
 * (Apollon77) Tries to support phase_X information with 10 bytes
 * (Apollon77) More schema information were added/updated
-
-### 3.15.0 (2023-11-23)
-* (agraf) Add support to login with "Ledvance" App account
-* (Apollon77) Add support to login with "Sylvania" App account
-* (Apollon77) Fixed several smaller issues reported by Sentry
-* (Apollon77) More schema information added/updated
-
-### 3.14.2 (2023-03-24)
-* (Apollon77) prevent state polling to hang when decide do not return new data
-* (Apollon77) More schema information added/updated
-
-### 3.14.1 (2023-02-09)
-* (Apollon77) Also adjust min/max when using multipliers
-* (Apollon77) More schema information added/updated
-
-### 3.14.0 (2023-01-28)
-* (Apollon77) Added special handling for needed multiplier for TempSet(2), TempCurrent(3) and floorTemp(102) objects
-* (Apollon77) More schema information added/updated
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 

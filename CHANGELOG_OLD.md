@@ -1,4 +1,22 @@
 # Older changes
+## 3.15.0 (2023-11-23)
+* (agraf) Add support to login with "Ledvance" App account
+* (Apollon77) Add support to login with "Sylvania" App account
+* (Apollon77) Fixed several smaller issues reported by Sentry
+* (Apollon77) More schema information added/updated
+
+## 3.14.2 (2023-03-24)
+* (Apollon77) prevent state polling to hang when decide do not return new data
+* (Apollon77) More schema information added/updated
+
+## 3.14.1 (2023-02-09)
+* (Apollon77) Also adjust min/max when using multipliers
+* (Apollon77) More schema information added/updated
+
+## 3.14.0 (2023-01-28)
+* (Apollon77) Added special handling for needed multiplier for TempSet(2), TempCurrent(3) and floorTemp(102) objects
+* (Apollon77) More schema information added/updated
+
 ## 3.13.1 (2023-01-16)
 * (Apollon77) More schema information added/updated
 
