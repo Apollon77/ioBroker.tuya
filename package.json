@@ -52,7 +52,7 @@
     "@iobroker/eslint-config": "^2.3.4",
     "@iobroker/testing": "^6.3.4",
     "@iobroker/types": "^7.2.5",
-    "@tsconfig/node22": "^22.0.7",
+    "@tsconfig/node22": "^22.0.8",
     "@types/crypto-js": "^4.2.2",
     "@types/extend": "^3.0.4",
     "@types/finalhandler": "^1.2.4",
