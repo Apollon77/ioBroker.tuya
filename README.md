@@ -196,7 +196,6 @@ Send the log with reference to the generated GitHub issue to iobroker@fischer-ka
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
-* (@GermanBluefox) The used UDP ports 6666 and 6667 are reported to js-controller 8, which lists them for the host; if a port is already in use, the log names the instance that holds it, if that instance reported the port
 * (@GermanBluefox) BREAKING: Node.js 22, js-controller 6.0.11 and admin 7.0.0 are required at least
 * (@GermanBluefox) The adapter was refactored to TypeScript and the configuration dialog to JsonConfig
 * (@GermanBluefox) Fixed the proxy synchronization with http-mitm-proxy 1.x
@@ -215,6 +214,7 @@ Send the log with reference to the generated GitHub issue to iobroker@fischer-ka
 * (@GermanBluefox) Devices connected without protocol version (e.g. after the cloud sync) now take the version of their encrypted UDP broadcast, so protocol 3.4/3.5 devices connect (#747, #761)
 * (@GermanBluefox) Battery powered devices that only report "online" via the IoT platform MQTT get their values from the app cloud (#667)
 * (@GermanBluefox) Added the device manager: cards for the devices, device groups and scenes with switches, values and actions (read values, connect again, connection settings, delete) and a cloud sync
+* (@GermanBluefox) The used UDP ports 6666 and 6667 are reported to js-controller 8, which lists them for the host; if a port is already in use, the log names the instance that holds it, if that instance reported the port
 * (@GermanBluefox) Updated the dependencies, removed unused ones, older changelog entries moved to CHANGELOG_OLD.md
 * (@Apollon77) Updated tuyapi to 7.7.2: requests to devices that do not answer time out after 5 seconds instead of waiting forever
 * (@Apollon77) Fixed the crash at every start when a device has a local key that is not 16 characters long
