@@ -350,5 +350,8 @@
     "Water shortage": "Wassermangel",
     "Weather delay": "Wetterverzögerung",
     "Working days": "Arbeitstage",
-    "Working state": "Betriebszustand"
+    "Working state": "Betriebszustand",
+    "localKeyKeepHelp": "Leer: der aktuelle lokale Schlüssel bleibt erhalten",
+    "deleteGatewayConfirmation": "Das Gateway, seine Untergeräte und alle ihre Zustände löschen? Das Gateway wird durch seinen UDP-Broadcast oder eine Cloud-Synchronisation wieder angelegt, die Untergeräte nur durch eine Cloud-Synchronisation.",
+    "cloudNotLoggedIn": "Der Adapter ist (noch) nicht an der App-Cloud angemeldet. Wenn die Anmeldung fehlgeschlagen ist, steht im Log, warum."
 }

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import axios, { type Method } from 'axios';
 import Crypto from 'crypto-js';
 
+import { stringifyRedacted } from '../../redact';
 import { CountryUtil } from '../util/countryutil';
 
 const nonce = randomUUID();
@@ -255,7 +256,7 @@ export class TuyaSHOpenAPI {
             devVersion: '1.5.0',
         };
         this.log.log(
-            `TuyaOpenAPI request: method = ${method}, endpoint = ${this.endpoint}, path = ${path}, params = ${JSON.stringify(params)}, body = ${JSON.stringify(body)}, headers = ${JSON.stringify(headers)}`,
+            `TuyaOpenAPI request: method = ${method}, endpoint = ${this.endpoint}, path = ${path}, params = ${stringifyRedacted(params)}, body = ${stringifyRedacted(body)}, headers = ${stringifyRedacted(headers)}`,
         );
 
         const res = await axios<OpenApiResponse<T>>({
@@ -267,7 +268,7 @@ export class TuyaSHOpenAPI {
             data: body,
         });
 
-        this.log.log(`TuyaOpenAPI response: ${JSON.stringify(res.data)} path = ${path}`);
+        this.log.log(`TuyaOpenAPI response: ${stringifyRedacted(res.data)} path = ${path}`);
         return res.data;
     }
 

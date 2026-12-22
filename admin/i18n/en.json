@@ -350,5 +350,8 @@
     "Water shortage": "Water shortage",
     "Weather delay": "Weather delay",
     "Working days": "Working days",
-    "Working state": "Working state"
+    "Working state": "Working state",
+    "localKeyKeepHelp": "Empty: the current local key is kept",
+    "deleteGatewayConfirmation": "Delete the gateway, its sub devices and all their states? The gateway is added again by its UDP broadcast or a cloud sync, the sub devices only by a cloud sync.",
+    "cloudNotLoggedIn": "The adapter is not (yet) logged in at the app cloud. If the login failed, the log shows why."
 }

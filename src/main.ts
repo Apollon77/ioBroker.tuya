@@ -16,6 +16,7 @@ import TuyaDevice from 'tuyapi';
 import { CommandType, MessageParser, type Packet } from 'tuyapi/lib/message-parser.js';
 
 import type * as AppCloudModule from './lib/appcloud';
+import { stringifyRedacted } from './lib/redact';
 import { TuyaDeviceManagement, type DeviceConnectionInfo, type DeviceConnectionSettings } from './lib/deviceManager';
 import { getBitmapLogic, getEnhancedLogic, type EnhancedState } from './lib/enhanced_logic';
 import { getObjectsForData, getObjectsForSchema, isHalfDegreeDatapoint, SchemaMapper } from './lib/mapper';
@@ -34,6 +35,7 @@ import type {
     EnhancedValueHandler,
     KnownDevice,
     LocalDeviceData,
+    LocalTuyaDevice,
     LocalTuyaDeviceConstructor,
     MqttMessage,
     MqttStatus,
@@ -60,6 +62,9 @@ const UDP_KEY = createHash('md5').update(UDP_KEY_STRING, 'utf8').digest();
 
 const IP_REGEX =
     /^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
+
+/** tuyapi accepts only local keys of this length */
+const LOCAL_KEY_LENGTH = 16;
 
 /** The bundled typings of tuyapi are incomplete, see `LocalTuyaDevice` */
 const LocalDevice = TuyaDevice as unknown as LocalTuyaDeviceConstructor;
@@ -166,7 +171,10 @@ class TuyaAdapter extends utils.Adapter {
     /** Location (group) ID of the Tuya app by device ID */
     private readonly cloudDeviceGroups: Record<string, number | string> = {};
     private cloudPollingTimeout: ioBroker.Timeout | null | undefined = null;
-    private readonly cloudGroupPollingTimeouts: Record<string, ioBroker.Timeout | null | undefined> = {};
+    private readonly cloudGroupPollingTimeouts: Record<
+        string,
+        { timeout: ioBroker.Timeout | undefined; ignoreMqtt: boolean } | null | undefined
+    > = {};
     private cloudPollingErrorCounter = 0;
     private cloudMqtt: TuyaOpenMQ | null = null;
     private lastMqttMessage = Date.now();
@@ -237,7 +245,7 @@ class TuyaAdapter extends utils.Adapter {
             }
             for (const id in this.cloudGroupPollingTimeouts) {
                 if (this.cloudGroupPollingTimeouts[id]) {
-                    this.clearTimeout(this.cloudGroupPollingTimeouts[id]);
+                    this.clearTimeout(this.cloudGroupPollingTimeouts[id].timeout);
                 }
             }
             this.appCloudApi = null;
@@ -725,7 +733,8 @@ class TuyaAdapter extends utils.Adapter {
                         await this.removeBitmapRangeFields(`groups.${deviceGroup.id}`, deviceGroup.groupSchema.schema);
                     }
                 }
-                // The regular polling of the device groups is disabled for now:
+                // The polling of a device group is not started here: it starts after the first write to the group
+                // and then repeats in the cloud polling interval until a request fails
                 // for (const deviceGroupId of Object.keys(this.deviceGroups)) {
                 //     this.pollDeviceGroup(deviceGroupId, this.config.cloudPollingInterval * Math.random() + 5);
                 // }
@@ -1226,11 +1235,15 @@ class TuyaAdapter extends utils.Adapter {
                                 `${deviceId} request data via refresh for ${JSON.stringify(physical.refreshDpList)}`,
                             );
                             physical.waitingForRefresh = true;
-                            const data = await physicalDevice.refresh({
-                                cid: this.knownDevices[deviceId].cid,
-                                requestedDPS: physical.refreshDpList,
-                            });
-                            this.knownDevices[physicalDeviceId].waitingForRefresh = false;
+                            let data: unknown;
+                            try {
+                                data = await physicalDevice.refresh({
+                                    cid: this.knownDevices[deviceId].cid,
+                                    requestedDPS: physical.refreshDpList,
+                                });
+                            } finally {
+                                this.knownDevices[physicalDeviceId].waitingForRefresh = false;
+                            }
                             this.log.debug(`${deviceId} response from refresh: ${JSON.stringify(data)}`);
                             this.knownDevices[physicalDeviceId].device?.emit('dp-refresh', { dps: data });
                         } else if (cleanedDpIdList.length) {
@@ -1251,13 +1264,16 @@ class TuyaAdapter extends utils.Adapter {
                 } else {
                     try {
                         this.log.debug(`${deviceId} request data via get ...`);
-                        await physicalDevice.get({
-                            cid: this.knownDevices[deviceId].cid,
-                            returnAsEvent: true,
-                        });
+                        await physicalDevice.get({ cid: this.knownDevices[deviceId].cid });
                     } catch (err) {
-                        this.log.warn(`${deviceId} error on get: ${err.message}`);
+                        // devices that do not answer every query are normal, the next poll asks again
+                        const expected = err.code === 'ERR_RESPONSE_TIMEOUT' || err.code === 'ERR_CONNECTION_CLOSED';
+                        this.log[expected ? 'debug' : 'warn'](`${deviceId} error on get: ${err.message}`);
                     }
+                }
+                // the "connected" event of the device starts the polling of the device and its sub devices again
+                if (!this.knownDevices[physicalDeviceId]?.connected) {
+                    return;
                 }
             }
             this.pollDevice(deviceId);
@@ -1335,6 +1351,10 @@ class TuyaAdapter extends utils.Adapter {
                 return;
             }
             device.connect().catch(err => {
+                // the device was replaced or disconnected while connecting
+                if (this.knownDevices[deviceId].device !== device) {
+                    return;
+                }
                 this.knownDevices[deviceId].errorcount++;
                 const errorCount = this.knownDevices[deviceId].errorcount;
                 if (!this.cloudMqtt && !this.appCloudApi) {
@@ -1358,6 +1378,7 @@ class TuyaAdapter extends utils.Adapter {
                 void this.checkDiscoveredEncryptedDevices(deviceId, callback);
                 return;
             }
+            this.takeVersionFromStoredBroadcast(deviceId);
             if (this.knownDevices[deviceId].version) {
                 this.discoveredEncryptedDevices[this.knownDevices[deviceId].ip] = true;
             }
@@ -1369,19 +1390,38 @@ class TuyaAdapter extends utils.Adapter {
                 return;
             }
             this.log.info(
-                `${deviceId} Init with IP=${this.knownDevices[deviceId].ip}, Key=${this.knownDevices[deviceId].localKey}, Version=${this.knownDevices[deviceId].version}`,
+                `${deviceId} Init with IP=${this.knownDevices[deviceId].ip}, Key=${this.knownDevices[deviceId].localKey ? 'set' : 'none'}, Version=${this.knownDevices[deviceId].version}`,
             );
+            let device: LocalTuyaDevice;
+            try {
+                device = new LocalDevice({
+                    id: deviceId,
+                    key: this.knownDevices[deviceId].localKey || '0000000000000000',
+                    ip: this.knownDevices[deviceId].ip,
+                    version: this.knownDevices[deviceId].version,
+                    nullPayloadOnJSONError: true,
+                });
+            } catch (err) {
+                // tuyapi throws for a local key that is not 16 characters long. The UDP broadcast of a 3.1 device
+                // tries it again every few seconds, so the error is logged once per key
+                const known = this.knownDevices[deviceId];
+                this.log[known.invalidLocalKeyLogged ? 'debug' : 'error'](
+                    `${deviceId}: Cannot connect locally: ${err.message}`,
+                );
+                known.invalidLocalKeyLogged = true;
+                void callback?.();
+                return;
+            }
+            this.knownDevices[deviceId].invalidLocalKeyLogged = false;
             this.knownDevices[deviceId].stop = false;
-            const device = new LocalDevice({
-                id: deviceId,
-                key: this.knownDevices[deviceId].localKey || '0000000000000000',
-                ip: this.knownDevices[deviceId].ip,
-                version: this.knownDevices[deviceId].version,
-                nullPayloadOnJSONError: true,
-            });
             this.knownDevices[deviceId].device = device;
+            // the handlers stay registered on a replaced instance, so they only act for the current one
+            const isCurrent = (): boolean => this.knownDevices[deviceId].device === device;
 
             const handleNewData = (receivedData: unknown): void => {
+                if (!isCurrent()) {
+                    return;
+                }
                 this.knownDevices[deviceId].errorcount = 0;
                 this.knownDevices[deviceId].connectRetries = 0;
                 if (typeof receivedData !== 'object' || !receivedData || !(receivedData as LocalDeviceData).dps) {
@@ -1459,6 +1499,11 @@ class TuyaAdapter extends utils.Adapter {
             device.on('dp-refresh', handleNewData);
 
             device.on('connected', () => {
+                if (!isCurrent()) {
+                    // a request that was waiting for the connection connected the replaced instance again
+                    device.disconnect();
+                    return;
+                }
                 this.log.debug(`${deviceId}: Connected to device`);
                 void this.setState(`${deviceId}.online`, true, true);
                 if (this.knownDevices[deviceId].reconnectTimeout) {
@@ -1471,9 +1516,21 @@ class TuyaAdapter extends utils.Adapter {
                     this.setConnected(true);
                 }
                 this.pollDevice(deviceId, 1000);
+                // sub devices are polled through their gateway, so their polling stops while it is disconnected.
+                // The chains start at random times within one interval, so the gateway gets no burst of requests
+                for (const subDeviceId of Object.values(this.nodeToDeviceMap[deviceId] || {})) {
+                    this.setTimeout(
+                        () => this.pollDevice(subDeviceId),
+                        Math.random() * this.config.pollingInterval * 1000,
+                    );
+                }
             });
 
             device.on('disconnected', () => {
+                // disconnectDevice() replaces the instance only after its disconnect, so this event still counts
+                if (!isCurrent()) {
+                    return;
+                }
                 this.log.debug(`${deviceId}: Disconnected from device`);
                 if (this.knownDevices[deviceId].waitingForRefresh) {
                     this.knownDevices[deviceId].waitingForRefresh = false;
@@ -1499,6 +1556,9 @@ class TuyaAdapter extends utils.Adapter {
             });
 
             device.on('error', err => {
+                if (!isCurrent()) {
+                    return;
+                }
                 this.log.debug(
                     `${deviceId}: Error from device (${this.knownDevices[deviceId].errorcount}): App still open on your mobile phone? ${String(err)}`,
                 );
@@ -1524,6 +1584,9 @@ class TuyaAdapter extends utils.Adapter {
             });
 
             device.connect().catch(err => {
+                if (!isCurrent()) {
+                    return;
+                }
                 this.knownDevices[deviceId].errorcount++;
                 const errorCount = this.knownDevices[deviceId].errorcount;
                 if (!this.cloudMqtt && !this.appCloudApi) {
@@ -1540,8 +1603,37 @@ class TuyaAdapter extends utils.Adapter {
                 );
                 this.pollDevice(deviceId);
             }
+        } else {
+            // sub devices have no connection of their own, so nothing else ends a stop by disconnectDevice()
+            this.knownDevices[deviceId].stop = false;
+            const gatewayId = this.knownDevices[deviceId].meshId;
+            if (gatewayId && this.knownDevices[gatewayId]?.connected) {
+                this.pollDevice(deviceId);
+            }
         }
         void callback?.();
+    }
+
+    /**
+     * The encrypted UDP handler checks the known devices only for the first broadcast of an IP. A device that is
+     * created later (e.g. by the first cloud sync) takes the protocol version of the broadcast stored for its IP,
+     * if the broadcast can be decrypted (UDP key or its local key) and contains its ID. The version of the broadcast
+     * replaces a configured one: the device announces its real version.
+     */
+    private takeVersionFromStoredBroadcast(deviceId: string): void {
+        const known = this.knownDevices[deviceId];
+        const message = known.ip ? this.discoveredEncryptedDevices[known.ip] : undefined;
+        if (!message || message === true || !known.localKey) {
+            return;
+        }
+        const payload = this.decodeEncryptedBroadcast(deviceId, message);
+        if (payload?.gwId !== deviceId || !payload.version || payload.version === known.version) {
+            return;
+        }
+        this.log.info(`${deviceId}: Protocol version ${payload.version} found in UDP broadcast`);
+        known.version = payload.version;
+        known.data.version = payload.version;
+        void this.extendObject(deviceId, { native: { version: payload.version } });
     }
 
     /**
@@ -1586,6 +1678,10 @@ class TuyaAdapter extends utils.Adapter {
         if (this.knownDevices[deviceId].pollingTimeout) {
             this.clearTimeout(this.knownDevices[deviceId].pollingTimeout);
             this.knownDevices[deviceId].pollingTimeout = null;
+        }
+        if (this.knownDevices[deviceId].retryTimeout) {
+            this.clearTimeout(this.knownDevices[deviceId].retryTimeout);
+            this.knownDevices[deviceId].retryTimeout = null;
         }
         // the IP may be undefined: it is then stored as "undefined", like in JS
         const ip = String(this.knownDevices[deviceId].ip);
@@ -1699,7 +1795,7 @@ class TuyaAdapter extends utils.Adapter {
         ) as KnownDevice;
         this.knownDevices[deviceId].errorcount = 0;
         this.log.debug(
-            `${deviceId}: Init device with data (after merge): ${JSON.stringify(this.knownDevices[deviceId])}`,
+            `${deviceId}: Init device with data (after merge): ${stringifyRedacted(this.knownDevices[deviceId])}`,
         );
 
         if (!fromDiscovery) {
@@ -1938,6 +2034,11 @@ class TuyaAdapter extends utils.Adapter {
             void this.setState(`${deviceId}.ip`, this.knownDevices[deviceId].ip ?? null, true);
             return;
         }
+        const reconnect = !this.knownDevices[deviceId].noLocalConnection;
+        if (reconnect) {
+            // with the old IP: the stored UDP broadcast of the new IP is kept for its protocol version
+            this.disconnectDevice(deviceId);
+        }
         this.knownDevices[deviceId].ip = value;
         void this.extendObject(deviceId, {
             native: {
@@ -1945,8 +2046,7 @@ class TuyaAdapter extends utils.Adapter {
             },
         });
         void this.setState(`${deviceId}.ip`, value, true);
-        if (this.knownDevices[deviceId] && !this.knownDevices[deviceId].noLocalConnection) {
-            this.disconnectDevice(deviceId);
+        if (reconnect) {
             this.connectDevice(deviceId);
         }
     }
@@ -2022,56 +2122,61 @@ class TuyaAdapter extends utils.Adapter {
         serverEncrypted.bind(6667);
     }
 
+    /**
+     * Decrypts an encrypted UDP broadcast, first with the default UDP key, then with the local key of the device.
+     *
+     * @param deviceId device whose local key and protocol version are used
+     * @param message received broadcast
+     * @returns the device data of the broadcast, `null` if it cannot be decrypted or is no device broadcast
+     */
+    private decodeEncryptedBroadcast(deviceId: string, message: Buffer): TuyaDeviceData | null {
+        const version = this.knownDevices[deviceId].version || 3.3;
+        let data: Packet | undefined;
+        try {
+            data = new MessageParser({ version, key: UDP_KEY }).parse(message)[0];
+        } catch (err) {
+            this.log.debug(`${deviceId}: Error on default decrypt try: ${err.message}`);
+        }
+        let payload = getDevicePayload(data);
+        if (
+            payload &&
+            (data!.commandByte === CommandType.UDP ||
+                data!.commandByte === CommandType.UDP_NEW ||
+                data!.commandByte === CommandType.BOARDCAST_LPV34)
+        ) {
+            return payload;
+        }
+        this.log.debug(`${deviceId}: No relevant Data for default decrypt try: ${JSON.stringify(data)}`);
+
+        try {
+            data = new MessageParser({ version, key: this.knownDevices[deviceId].localKey }).parse(message)[0];
+        } catch (err) {
+            this.log.debug(`${deviceId}: Error on device decrypt try: ${err.message}`);
+            return null;
+        }
+        payload = getDevicePayload(data);
+        if (!payload || (data.commandByte !== CommandType.UDP && data.commandByte !== CommandType.UDP_NEW)) {
+            this.log.debug(`${deviceId}: No relevant Data for device decrypt try: ${JSON.stringify(data)}`);
+            return null;
+        }
+        return payload;
+    }
+
     private async checkDiscoveredEncryptedDevices(
         deviceId: string,
         callback?: InitCallback,
     ): Promise<boolean | undefined> {
         const foundIps = Object.keys(this.discoveredEncryptedDevices);
         this.log.debug(
-            `${deviceId}: Try to initialize encrypted device with received UDP messages (#IPs: ${foundIps.length}): version=${this.knownDevices[deviceId].version}, key=${this.knownDevices[deviceId].localKey}`,
+            `${deviceId}: Try to initialize encrypted device with received UDP messages (#IPs: ${foundIps.length}): version=${this.knownDevices[deviceId].version}, key=${this.knownDevices[deviceId].localKey ? 'set' : 'none'}`,
         );
-        const parser = new MessageParser({
-            version: this.knownDevices[deviceId].version || 3.3,
-            key: this.knownDevices[deviceId].localKey,
-        });
-        const parserDefault = new MessageParser({ version: this.knownDevices[deviceId].version || 3.3, key: UDP_KEY });
-
         for (const ip of foundIps) {
             const message = this.discoveredEncryptedDevices[ip];
             if (message === true) {
                 continue;
             }
-
-            let data: Packet | undefined;
-            // try Default Key
-            try {
-                data = parserDefault.parse(message)[0];
-            } catch (err) {
-                this.log.debug(`${deviceId}: Error on default decrypt try: ${err.message}`);
-            }
-            let payload = getDevicePayload(data);
-            if (
-                !payload ||
-                (data!.commandByte !== CommandType.UDP &&
-                    data!.commandByte !== CommandType.UDP_NEW &&
-                    data!.commandByte !== CommandType.BOARDCAST_LPV34)
-            ) {
-                this.log.debug(`${deviceId}: No relevant Data for default decrypt try: ${JSON.stringify(data)}`);
-
-                // try device key
-                try {
-                    data = parser.parse(message)[0];
-                } catch (err) {
-                    this.log.debug(`${deviceId}: Error on device decrypt try: ${err.message}`);
-                    continue;
-                }
-                payload = getDevicePayload(data);
-                if (!payload || (data.commandByte !== CommandType.UDP && data.commandByte !== CommandType.UDP_NEW)) {
-                    this.log.debug(`${deviceId}: No relevant Data for device decrypt try: ${JSON.stringify(data)}`);
-                    continue;
-                }
-            }
-            if (payload.gwId === deviceId) {
+            const payload = this.decodeEncryptedBroadcast(deviceId, message);
+            if (payload?.gwId === deviceId) {
                 this.discoveredEncryptedDevices[String(payload.ip)] = true;
                 if (this.knownDevices[deviceId].device && !this.knownDevices[deviceId].version) {
                     // the device was connected with an unknown protocol version, which does not work for 3.2+
@@ -2118,7 +2223,7 @@ class TuyaAdapter extends utils.Adapter {
                         },
                     });
                     this.log.info(
-                        `Set data for ${this.namespace} to appDeviceId=${cloudApi.deviceID} / sid=${cloudApi.sid}. Restart adapter now!`,
+                        `Set data for ${this.namespace} to appDeviceId=${cloudApi.deviceID}. Restart adapter now!`,
                     );
                 }
             },
@@ -2186,7 +2291,7 @@ class TuyaAdapter extends utils.Adapter {
             // answered by the device manager (src/lib/deviceManager.ts)
             return;
         }
-        this.log.debug(`Message: ${JSON.stringify(msg)}`);
+        this.log.debug(`Message: ${stringifyRedacted(msg)}`);
         switch (msg.command) {
             // commands of the admin dialog (admin/jsonConfig.json)
             case 'adminGetDeviceInfo':
@@ -2293,10 +2398,6 @@ class TuyaAdapter extends utils.Adapter {
 
     /** Starts the proxy and answers with the QR code of the certificate (as data URL) for the image in the admin */
     private adminStartProxy(msg: ioBroker.Message): void {
-        if (!this.mitm) {
-            this.sendTo(msg.from, msg.command, '', msg.callback);
-            return;
-        }
         const message = (msg.message || {}) as Partial<StartProxyMessage>;
         this.proxyResult = null;
         this.proxyResultCallback = result => {
@@ -2319,10 +2420,14 @@ class TuyaAdapter extends utils.Adapter {
 
     /** Answers at once with the result of the proxy synchronization, if there is one */
     private adminGetProxyResult(msg: ioBroker.Message): void {
-        if (!this.proxyServer) {
-            this.sendTo(msg.from, msg.command, { error: 'proxyNotRunning' }, msg.callback);
-        } else if (!this.proxyResult) {
-            this.sendTo(msg.from, msg.command, { error: 'proxyNoResult' }, msg.callback);
+        // a result caught just before the proxy stopped by itself is still reported
+        if (!this.proxyResult) {
+            this.sendTo(
+                msg.from,
+                msg.command,
+                { error: this.proxyServer ? 'proxyNoResult' : 'proxyNotRunning' },
+                msg.callback,
+            );
         } else {
             const result = this.proxyResult;
             this.proxyResult = null;
@@ -2333,7 +2438,7 @@ class TuyaAdapter extends utils.Adapter {
                 msg.callback,
             );
             // as the old admin dialog: the proxy is stopped 10 seconds after the result was shown
-            this.setTimeout(() => this.stopProxy(), 10000);
+            this.setProxyStopTimer(() => this.stopProxy(), 10000);
         }
     }
 
@@ -2385,7 +2490,6 @@ class TuyaAdapter extends utils.Adapter {
 
     /**
      * Starts the SSL proxy and the web server that offers its certificate.
-     * `respond` is not called if the QR code of the certificate cannot be generated - as in JS.
      */
     private startProxy(message: StartProxyMessage, respond: (result: ProxyStartResult) => void): void {
         const ifaces = networkInterfaces();
@@ -2450,8 +2554,9 @@ class TuyaAdapter extends utils.Adapter {
                 writeFileSync(checkerFilePath, '1');
             }
 
-            // Create proxy server; http-mitm-proxy is loaded in onReady() - as in JS, it throws if that failed
-            const proxyServer = new this.mitm!.Proxy();
+            // loaded on demand, because the proxy is rarely used
+            this.mitm ??= require('http-mitm-proxy') as typeof MitmProxyModule;
+            const proxyServer = new this.mitm.Proxy();
             this.proxyServer = proxyServer;
 
             proxyServer.onRequest((ctx, callback) => {
@@ -2476,8 +2581,8 @@ class TuyaAdapter extends utils.Adapter {
                             try {
                                 response = JSON.parse(body);
                             } catch (err) {
+                                // the body contains the local keys
                                 this.log.debug(`SSL-Proxy: error checking response: ${err.message}`);
-                                this.log.debug(body);
                             }
                             this.catchProxyInfo(response, result => this.onProxyResult(result)).catch(err =>
                                 this.log.warn(`Error on catchProxyInfo: ${err.message}`),
@@ -2546,29 +2651,40 @@ class TuyaAdapter extends utils.Adapter {
                                         qrcodeCert: url,
                                         certUrl,
                                     });
-                                    this.proxyStopTimeout = this.setTimeout(() => this.shutdownProxyServers(), 600000);
+                                    this.setProxyStopTimer(() => this.shutdownProxyServers(), 600000);
                                 })
                                 .catch(err => {
-                                    this.log.error(err.message);
+                                    this.log.error(`Cannot create the QR code of the certificate: ${err.message}`);
+                                    this.proxyCertificate = { certUrl, qrcodeCert: '' };
+                                    respond({ qrcodeCert: 'Not existing', certUrl });
+                                    this.setProxyStopTimer(() => this.shutdownProxyServers(), 600000);
                                 });
                         } else {
                             respond({
                                 qrcodeCert: 'Not existing',
                             });
-                            this.proxyStopTimeout = this.setTimeout(() => this.shutdownProxyServers(), 600000);
+                            this.setProxyStopTimer(() => this.shutdownProxyServers(), 600000);
                         }
                     });
                 },
             );
         } else {
-            if (this.proxyStopTimeout) {
-                this.clearTimeout(this.proxyStopTimeout);
-            }
-            this.proxyStopTimeout = this.setTimeout(() => this.shutdownProxyServers(), 300000);
+            this.setProxyStopTimer(() => this.shutdownProxyServers(), 300000);
             respond({
                 success: true,
             });
         }
+    }
+
+    /** One stop timer for the proxy: a new one replaces the old one, so no old timer stops a newer proxy */
+    private setProxyStopTimer(stop: () => void, delay: number): void {
+        if (this.proxyStopTimeout) {
+            this.clearTimeout(this.proxyStopTimeout);
+        }
+        this.proxyStopTimeout = this.setTimeout(() => {
+            this.proxyStopTimeout = null;
+            stop();
+        }, delay);
     }
 
     private stopProxy(msg?: ioBroker.Message): void {
@@ -2631,7 +2747,7 @@ class TuyaAdapter extends utils.Adapter {
         let devices: TuyaDeviceData[] | undefined = [];
         let deviceInfos: CloudSchemaInfo[] | undefined = [];
 
-        this.log.debug(`Process found devices: ${JSON.stringify(data.result)}`);
+        this.log.debug(`Process found devices: ${stringifyRedacted(data.result)}`);
         (data.result as { a?: string; result?: unknown }[]).forEach(obj => {
             if (obj.a === 'tuya.m.my.group.device.list') {
                 devices = obj.result as TuyaDeviceData[] | undefined;
@@ -2797,7 +2913,7 @@ class TuyaAdapter extends utils.Adapter {
             noLocalConnection: !!known.noLocalConnection,
             ip: known.ip || '',
             version: known.version || '',
-            localKey: known.localKey || '',
+            hasLocalKey: !!known.localKey,
             meshId: known.meshId || '',
         };
     }
@@ -2806,10 +2922,17 @@ class TuyaAdapter extends utils.Adapter {
         return !!this.appCloudApi;
     }
 
+    public hasCloudCredentials(): boolean {
+        return !!(this.config.cloudUsername && this.config.cloudPassword);
+    }
+
     public reconnectDevice(deviceId: string): boolean {
         const known = this.knownDevices[deviceId];
         if (!known || known.meshId || known.noLocalConnection) {
             return false;
+        }
+        if (known.localKey && known.localKey.length !== LOCAL_KEY_LENGTH) {
+            throw new Error(`The local key must be ${LOCAL_KEY_LENGTH} characters long`);
         }
         this.log.info(`${deviceId}: Connect again (device manager)`);
         if (known.retryTimeout) {
@@ -2860,7 +2983,11 @@ class TuyaAdapter extends utils.Adapter {
         if (settings.ip && !IP_REGEX.test(settings.ip)) {
             throw new Error(`Invalid IP address: ${settings.ip}`);
         }
-        const keyChanged = settings.localKey !== (known.localKey || '');
+        if (settings.localKey && settings.localKey.length !== LOCAL_KEY_LENGTH) {
+            throw new Error(`The local key must be ${LOCAL_KEY_LENGTH} characters long`);
+        }
+        const localKey = settings.localKey || known.localKey || '';
+        const keyChanged = localKey !== (known.localKey || '');
         if (settings.ip === (known.ip || '') && settings.version === (known.version || '') && !keyChanged) {
             return;
         }
@@ -2869,20 +2996,16 @@ class TuyaAdapter extends utils.Adapter {
         );
         known.ip = settings.ip || undefined;
         known.version = settings.version || undefined;
-        known.localKey = settings.localKey || undefined;
+        known.localKey = localKey || undefined;
         known.data.ip = settings.ip;
         known.data.version = settings.version;
-        known.data.localKey = settings.localKey;
+        known.data.localKey = localKey;
         await this.extendObjectAsync(deviceId, {
-            native: { ip: settings.ip, version: settings.version, localKey: settings.localKey },
+            native: { ip: settings.ip, version: settings.version, localKey },
         });
         // initDevice() prefers the IP of the state
         await this.setStateAsync(`${deviceId}.ip`, settings.ip, true);
         if (!known.noLocalConnection) {
-            if (known.retryTimeout) {
-                this.clearTimeout(known.retryTimeout);
-                known.retryTimeout = null;
-            }
             this.disconnectDevice(deviceId);
             known.errorcount = 0;
             known.connectRetries = 0;
@@ -2890,18 +3013,35 @@ class TuyaAdapter extends utils.Adapter {
         }
     }
 
+    /** Deletes the device and, for a gateway, its sub devices: they have no connection without it */
     public async removeDevice(deviceId: string): Promise<void> {
+        const subDeviceIds = new Set(
+            Object.keys(this.knownDevices).filter(id => this.knownDevices[id].meshId === deviceId),
+        );
+        // also sub devices whose initialization failed and that are not in knownDevices
+        for (const obj of await this.getDevicesAsync()) {
+            if (obj.native?.meshId === deviceId) {
+                subDeviceIds.add(obj._id.substring(this.namespace.length + 1));
+            }
+        }
+        subDeviceIds.delete(deviceId);
+        for (const subDeviceId of subDeviceIds) {
+            await this.removeSingleDevice(subDeviceId);
+        }
+        await this.removeSingleDevice(deviceId);
+    }
+
+    private async removeSingleDevice(deviceId: string): Promise<void> {
         const known = this.knownDevices[deviceId];
         if (known) {
             this.log.info(`${deviceId}: Device deleted (device manager)`);
             // The entry stays: the events of the tuyapi device (e.g. of a running connection attempt) still use it.
-            // A device that is still in the network is initialized again by its next UDP broadcast.
+            // A device with a local connection is created again by its next UDP broadcast, sub devices by a cloud sync.
             known.noLocalConnection = true;
             known.dpIdList = [];
             this.disconnectDevice(deviceId);
-            if (known.retryTimeout) {
-                this.clearTimeout(known.retryTimeout);
-                known.retryTimeout = null;
+            if (known.ip) {
+                delete this.discoveredEncryptedDevices[known.ip];
             }
             if (known.meshId && known.cid && this.nodeToDeviceMap[known.meshId]) {
                 delete this.nodeToDeviceMap[known.meshId][known.cid];
@@ -2962,23 +3102,23 @@ class TuyaAdapter extends utils.Adapter {
         }
         if (appSessionId) {
             try {
-                this.log.debug(`Try to reuse existing session id: ${appSessionId}`);
+                this.log.debug('Try to reuse the existing session');
                 await cloudInstance.getLocationList();
                 if (appSessionId !== cloudInstance.cloudApi.sid) {
-                    this.log.debug(`Session id changed to ${cloudInstance.cloudApi.sid}`);
+                    this.log.debug('Session id changed');
                 } else {
                     this.log.debug(`Session id is still valid`);
                 }
                 return cloudInstance;
             } catch (err) {
                 this.log.error(`Error reusing existing session id: ${err.message}`);
-                this.log.debug(`Session id ${appSessionId} is not valid anymore. Try to login again`);
+                this.log.debug('Session id is not valid anymore. Try to login again');
             }
         }
 
         try {
-            const sid = await cloudInstance.login();
-            this.log.debug(`Cloud sid: ${sid} for Device-ID ${cloudInstance.cloudApi.deviceID}`);
+            await cloudInstance.login();
+            this.log.debug(`Cloud login for Device-ID ${cloudInstance.cloudApi.deviceID}`);
 
             return cloudInstance;
         } catch (err) {
@@ -3085,13 +3225,19 @@ class TuyaAdapter extends utils.Adapter {
             return;
         }
         const key = String(groupId);
-        if (this.cloudGroupPollingTimeouts[key]) {
-            this.clearTimeout(this.cloudGroupPollingTimeouts[key]);
+        const pending = this.cloudGroupPollingTimeouts[key];
+        if (pending) {
+            this.clearTimeout(pending.timeout);
         }
-        this.cloudGroupPollingTimeouts[key] = this.setTimeout(() => {
-            this.cloudGroupPollingTimeouts[key] = null;
-            void this.updateValuesFromCloud({ groupId, onDemand: true, ignoreMqtt });
-        }, delay);
+        // the replaced update may have been one that must not be skipped because of MQTT
+        const ignoreMqttForUpdate = ignoreMqtt || !!pending?.ignoreMqtt;
+        this.cloudGroupPollingTimeouts[key] = {
+            ignoreMqtt: ignoreMqttForUpdate,
+            timeout: this.setTimeout(() => {
+                this.cloudGroupPollingTimeouts[key] = null;
+                void this.updateValuesFromCloud({ groupId, onDemand: true, ignoreMqtt: ignoreMqttForUpdate });
+            }, delay),
+        };
     }
 
     /** Schedules the next regular cloud polling. There is only one regular polling chain at a time */
@@ -3180,7 +3326,7 @@ class TuyaAdapter extends utils.Adapter {
                 errorsThisRun++;
             }
         }
-        this.log.debug(`Received ${deviceList.length} devices from cloud: ${JSON.stringify(deviceList)}`);
+        this.log.debug(`Received ${deviceList.length} devices from cloud: ${stringifyRedacted(deviceList)}`);
         for (const device of deviceList) {
             const deviceId = device.devId!;
             if (
@@ -3219,7 +3365,7 @@ class TuyaAdapter extends utils.Adapter {
         }
         if (this.cloudPollingErrorCounter > 10) {
             this.log.error('Too many errors while updating devices from cloud, try a relogin');
-            this.appCloudApi = await this.cloudLogin(
+            const cloudApi = await this.cloudLogin(
                 this.config.cloudUsername,
                 this.config.cloudPassword,
                 this.config.region,
@@ -3229,6 +3375,10 @@ class TuyaAdapter extends utils.Adapter {
                 this.config.appRegion,
                 this.config.appEndpoint,
             );
+            if (this.isStopping) {
+                return;
+            }
+            this.appCloudApi = cloudApi;
             if (this.appCloudApi) {
                 await this.updateValuesFromCloud({ retry: true });
             } else {
@@ -3475,8 +3625,6 @@ class TuyaAdapter extends utils.Adapter {
         this.setConnected(false);
         await this.deviceManagement.init();
 
-        this.mitm = require('http-mitm-proxy');
-
         if (this.config.cloudUsername && this.config.cloudPassword) {
             try {
                 const instObj = await this.getForeignObjectAsync(`system.adapter.${this.namespace}`);
@@ -3493,6 +3641,15 @@ class TuyaAdapter extends utils.Adapter {
             } catch (err) {
                 this.log.error(`Could not check or adjust the restart schedule: ${err.message}`);
             }
+        }
+
+        // The old admin derived this flag from the credentials on every load, so it can be false with stored credentials
+        if (this.config.cloudUsername && this.config.cloudPassword && !this.config.storeCloudCredentials) {
+            this.log.info('Stored cloud credentials found, set "storeCloudCredentials". Adapter restarts');
+            await this.extendForeignObjectAsync(`system.adapter.${this.namespace}`, {
+                native: { storeCloudCredentials: true },
+            });
+            return;
         }
 
         // The old admin stored the numbers as strings, so they are normalized here
@@ -3523,16 +3680,9 @@ class TuyaAdapter extends utils.Adapter {
             // as in JS: an error is treated like no devices
             devices = undefined;
         }
-        let deviceCnt = 0;
-        if (devices?.length) {
-            const devicesToInit: ioBroker.DeviceObject[] = [];
-            for (const device of devices) {
-                if (device._id.includes('.groups.')) {
-                    continue;
-                }
-                devicesToInit.push(device);
-            }
-            deviceCnt = devicesToInit.length;
+        const devicesToInit = (devices || []).filter(device => !device._id.includes('.groups.'));
+        let deviceCnt = devicesToInit.length;
+        if (deviceCnt) {
             this.log.debug(`init ${deviceCnt} known devices`);
             for (const device of devicesToInit) {
                 // counts every device exactly once, also if its initialization fails
@@ -3559,7 +3709,7 @@ class TuyaAdapter extends utils.Adapter {
                     await deviceDone();
                 }
             }
-        } else if (!deviceCnt) {
+        } else {
             await this.initDone();
         }
     }

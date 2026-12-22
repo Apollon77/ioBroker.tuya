@@ -40,7 +40,7 @@
     "mqtt": "^4.3.8",
     "qrcode": "^1.5.4",
     "serve-static": "^2.2.1",
-    "tuyapi": "^7.7.1"
+    "tuyapi": "^7.7.2"
   },
   "devDependencies": {
     "@alcalzone/release-script": "^5.2.1",

@@ -30,7 +30,7 @@ export interface DeviceConnectionInfo {
     ip: string;
     /** protocol version, empty if not known yet */
     version: string;
-    localKey: string;
+    hasLocalKey: boolean;
     /** ID of the gateway, only for sub devices */
     meshId: string;
 }
@@ -39,6 +39,7 @@ export interface DeviceConnectionInfo {
 export interface DeviceConnectionSettings {
     ip: string;
     version: string;
+    /** new local key, empty: keep the current one */
     localKey: string;
 }
 
@@ -48,12 +49,14 @@ export interface TuyaDeviceManagerAdapter extends AdapterInstance {
     getDeviceConnectionInfo(deviceId: string): DeviceConnectionInfo | null;
     /** true if the adapter is logged in at the app cloud (stored credentials) */
     hasAppCloud(): boolean;
+    /** true if the credentials of the app account are stored in the instance settings */
+    hasCloudCredentials(): boolean;
     /** Builds up the local connection again, `false` if the device is not connected locally on purpose */
     reconnectDevice(deviceId: string): boolean;
     /** Polls the values at once, locally or via the cloud. `null` if neither is possible */
     readDeviceValues(deviceId: string): 'local' | 'cloud' | null;
     setDeviceConnection(deviceId: string, settings: DeviceConnectionSettings): Promise<void>;
-    /** Disconnects the device and deletes its objects */
+    /** Disconnects the device and deletes its objects; for a gateway also its sub devices */
     removeDevice(deviceId: string): Promise<void>;
     /** Fetches the devices, local keys and schemas from the app cloud again */
     syncWithAppCloud(): Promise<SyncResult>;
@@ -576,7 +579,9 @@ export class TuyaDeviceManagement extends DeviceManagement<TuyaDeviceManagerAdap
             id: 'delete',
             icon: 'delete',
             description: t('Delete device'),
-            confirmation: t('deleteDeviceConfirmation'),
+            confirmation: index.devices.some(device => device.native?.meshId === id)
+                ? t('deleteGatewayConfirmation')
+                : t('deleteDeviceConfirmation'),
             handler: (deviceId: string, context: ActionContext) => this.onDelete(deviceId, context),
         });
 
@@ -750,7 +755,7 @@ export class TuyaDeviceManagement extends DeviceManagement<TuyaDeviceManagerAdap
             );
             items.localKey = this.staticItem(
                 t('Local key'),
-                connection?.localKey || native.localKey ? t('available') : t('missing'),
+                connection?.hasLocalKey || native.localKey ? t('available') : t('missing'),
             );
             if (dps.noLocalConnection) {
                 items.noLocalConnection = this.stateItem(
@@ -800,7 +805,9 @@ export class TuyaDeviceManagement extends DeviceManagement<TuyaDeviceManagerAdap
 
     private async onCloudSync(context: ActionContext): Promise<InstanceRefreshResponse> {
         if (!this.adapter.hasAppCloud()) {
-            await context.showMessage(t('cloudSyncNotPossible'));
+            await context.showMessage(
+                t(this.adapter.hasCloudCredentials() ? 'cloudNotLoggedIn' : 'cloudSyncNotPossible'),
+            );
             return { refresh: false };
         }
         const progress = await context.openProgress(t('Syncing with the app cloud...'), { indeterminate: true });
@@ -826,17 +833,27 @@ export class TuyaDeviceManagement extends DeviceManagement<TuyaDeviceManagerAdap
         deviceName: string,
         context: ActionContext,
     ): Promise<DeviceRefreshResponse<string>> {
-        const state = await this.adapter.getForeignStateAsync(stateId);
-        const on = !!state?.val;
-        if (await context.showConfirmation(t(on ? 'switchOffConfirmation' : 'switchOnConfirmation', deviceName))) {
-            // not acknowledged: the value is sent to the device by the state change handler of the adapter
-            await this.adapter.setForeignStateAsync(stateId, !on, false);
+        try {
+            const state = await this.adapter.getForeignStateAsync(stateId);
+            const on = !!state?.val;
+            if (await context.showConfirmation(t(on ? 'switchOffConfirmation' : 'switchOnConfirmation', deviceName))) {
+                // not acknowledged: the value is sent to the device by the state change handler of the adapter
+                await this.adapter.setForeignStateAsync(stateId, !on, false);
+            }
+        } catch (err) {
+            await context.showMessage(err.message);
         }
         return { refresh: 'none' };
     }
 
     private async onReadValues(deviceId: string, context: ActionContext): Promise<DeviceRefreshResponse<string>> {
-        const result = this.adapter.readDeviceValues(deviceId);
+        let result: ReturnType<TuyaDeviceManagerAdapter['readDeviceValues']>;
+        try {
+            result = this.adapter.readDeviceValues(deviceId);
+        } catch (err) {
+            await context.showMessage(err.message);
+            return { refresh: 'none' };
+        }
         await context.showMessage(
             result ? t('Values requested') : t('The device is not connected and there is no cloud connection'),
         );
@@ -844,7 +861,13 @@ export class TuyaDeviceManagement extends DeviceManagement<TuyaDeviceManagerAdap
     }
 
     private async onReconnect(deviceId: string, context: ActionContext): Promise<DeviceRefreshResponse<string>> {
-        const result = this.adapter.reconnectDevice(deviceId);
+        let result: boolean;
+        try {
+            result = this.adapter.reconnectDevice(deviceId);
+        } catch (err) {
+            await context.showMessage(err.message);
+            return { refresh: 'none' };
+        }
         await context.showMessage(result ? t('Connection is set up again') : t('The device is not connected locally'));
         return { refresh: 'none' };
     }
@@ -890,7 +913,7 @@ export class TuyaDeviceManagement extends DeviceManagement<TuyaDeviceManagerAdap
                     localKey: {
                         type: 'password',
                         label: t('Local key'),
-                        visible: true,
+                        help: connection.hasLocalKey ? t('localKeyKeepHelp') : undefined,
                         newLine: true,
                         xs: 12,
                     },
@@ -901,7 +924,7 @@ export class TuyaDeviceManagement extends DeviceManagement<TuyaDeviceManagerAdap
                     noLocalConnection: connection.noLocalConnection,
                     ip: connection.ip,
                     version: connection.version,
-                    localKey: connection.localKey,
+                    localKey: '',
                 },
                 title: t('Connection settings'),
                 buttons: ['apply', 'cancel'],
@@ -938,8 +961,8 @@ export class TuyaDeviceManagement extends DeviceManagement<TuyaDeviceManagerAdap
             await this.adapter.removeDevice(deviceId);
         } catch (err) {
             await context.showMessage((err as Error).message);
-            return { refresh: 'devices' };
         }
-        return { delete: deviceId };
+        // also removes the cards of deleted sub devices
+        return { refresh: 'devices' };
     }
 }

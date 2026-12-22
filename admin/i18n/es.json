@@ -350,5 +350,8 @@
     "Water shortage": "Falta de agua",
     "Weather delay": "Retraso por clima",
     "Working days": "Días laborables",
-    "Working state": "Estado de funcionamiento"
+    "Working state": "Estado de funcionamiento",
+    "localKeyKeepHelp": "Vacío: se mantiene la clave local actual",
+    "deleteGatewayConfirmation": "¿Eliminar la pasarela, sus subdispositivos y todos sus estados? La pasarela se vuelve a añadir con su broadcast UDP o una sincronización con la nube; los subdispositivos, solo con una sincronización con la nube.",
+    "cloudNotLoggedIn": "El adaptador (todavía) no ha iniciado sesión en la nube de la app. Si el inicio de sesión falló, el registro muestra por qué."
 }

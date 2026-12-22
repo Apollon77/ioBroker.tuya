@@ -132,14 +132,14 @@ The tab "Devices" of the admin (device manager) shows one card per device, devic
 * the connection state (sub devices show the one of their gateway) and the battery level
 * the most important values: power, voltage, current, energy, temperature and humidity
 * switches and brightness sliders to control the device directly
-* the actions "Read values now", "Connect again", "Connection settings" (IP address, protocol version, local key and "Do not connect locally") and "Delete device"
+* the actions "Read values now", "Connect again", "Connection settings" (IP address, protocol version, local key and "Do not connect locally") and "Delete device". The stored local key is not shown: leave the field empty to keep it, a new key has 16 characters
 * the details with all datapoints of the device; the common datapoints (about 250 Tuya codes and the bits of fault datapoints) are shown with translated names, the Tuya code is in the tooltip
 
 The switches of energy meters and circuit breakers turn off a whole circuit, so they are only switched after a confirmation: the card shows their state as an icon, a click on it asks first. In the details, these switches and datapoints that reset something on the device (e.g. the energy counter or the factory settings) ask for a confirmation too.
 
 The button "Sync with app cloud" in the toolbar reads the devices, local keys and schemas from the app account again (only with stored app cloud credentials).
 
-A deleted device is created again if it is still in the app account (on the next cloud sync) or if it still sends UDP broadcasts in the network.
+A deleted device is created again if it is still in the app account (on the next cloud sync) or if it still sends UDP broadcasts in the network. Deleting a gateway also deletes its sub devices; they come back with the next cloud sync.
 
 ## Converted/Enhanced Datapoints
 
@@ -215,6 +215,15 @@ Send the log with reference to the generated GitHub issue to iobroker@fischer-ka
 * (@GermanBluefox) Battery powered devices that only report "online" via the IoT platform MQTT get their values from the app cloud (#667)
 * (@GermanBluefox) Added the device manager: cards for the devices, device groups and scenes with switches, values and actions (read values, connect again, connection settings, delete) and a cloud sync
 * (@GermanBluefox) Updated the dependencies, removed unused ones, older changelog entries moved to CHANGELOG_OLD.md
+* (@Apollon77) Updated tuyapi to 7.7.2: requests to devices that do not answer time out after 5 seconds instead of waiting forever
+* (@Apollon77) Fixed the crash at every start when a device has a local key that is not 16 characters long
+* (@Apollon77) Local keys, cloud credentials, tokens and session IDs are masked in the log of the adapter
+* (@Apollon77) Devices created by the first cloud sync take the protocol version of an UDP broadcast received before
+* (@Apollon77) Fixed that the initialization never finished when all device objects were device groups
+* (@Apollon77) Existing installations keep their stored cloud credentials in the new configuration dialog
+* (@Apollon77) Fixed the cloud sync button of the configuration dialog for credentials with quotes or backslashes
+* (@Apollon77) Device manager: the local key is not sent to the browser and must have 16 characters; deleting a gateway deletes its sub devices too; deleted encrypted devices are added again by their UDP broadcast
+* (@Apollon77) Sub devices of a gateway are polled again after the gateway reconnects
 
 ### 3.18.2 (2026-08-25)
 * (@Apollon77) Removes the http-mitm-proxy patching because no longer needed

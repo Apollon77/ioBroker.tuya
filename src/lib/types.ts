@@ -173,6 +173,8 @@ export interface KnownDevice {
     retryTimeout?: ioBroker.Timeout | null;
     /** Number of these attempts since the device delivered data the last time */
     connectRetries?: number;
+    /** tuyapi refused the local key (wrong length) and the error was logged; logged again after a valid key */
+    invalidLocalKeyLogged?: boolean;
 }
 
 /** Parameters of `TuyaDevice.set()`, also the variants that the bundled typings of tuyapi do not know */
@@ -193,12 +195,12 @@ export interface LocalDeviceData {
 
 /**
  * The parts of a tuyapi device that are used here. The bundled typings of tuyapi are incomplete
- * (e.g. `returnAsEvent`, a list of DPs for `set()` and `_dpRefreshIds` are missing).
+ * (e.g. a list of DPs for `set()` and `_dpRefreshIds` are missing).
  */
 export interface LocalTuyaDevice {
     connect(): Promise<boolean>;
     disconnect(): void;
-    get(options: { cid?: string; returnAsEvent?: boolean }): Promise<unknown>;
+    get(options: { cid?: string }): Promise<unknown>;
     refresh(options: { cid?: string; requestedDPS?: number[] }): Promise<unknown>;
     set(options: LocalSetOptions): Promise<unknown>;
     emit(event: 'dp-refresh', data: { dps: unknown }): boolean;

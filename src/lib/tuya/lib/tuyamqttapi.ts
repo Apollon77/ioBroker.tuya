@@ -3,6 +3,7 @@ import { createDecipheriv, randomUUID } from 'node:crypto';
 import CryptoJS from 'crypto-js';
 import { connect, type MqttClient } from 'mqtt';
 
+import { stringifyRedacted } from '../../redact';
 import type { OpenApiLogger, OpenApiResponse, TuyaSHOpenAPI } from './tuyashopenapi';
 
 const LINK_ID = randomUUID();
@@ -126,7 +127,7 @@ export class TuyaOpenMQ {
                 ? this._decodeMQMessage(message.data as string, mqConfig.password, message.t)
                 : this._decodeMQMessage_1_0(message.data as string, mqConfig.password),
         ) as OpenMqMessageData;
-        this.debuglog.log(`TuyaOpenMQ onMessage: topic = ${topic}, message = ${JSON.stringify(message)}`);
+        this.debuglog.log(`TuyaOpenMQ onMessage: topic = ${topic}, message = ${stringifyRedacted(message)}`);
         if (message.data && message.data.t === undefined) {
             message.data.t = message.t;
         }

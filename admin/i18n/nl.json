@@ -350,5 +350,8 @@
     "Water shortage": "Watertekort",
     "Weather delay": "Weervertraging",
     "Working days": "Werkdagen",
-    "Working state": "Werkingstoestand"
+    "Working state": "Werkingstoestand",
+    "localKeyKeepHelp": "Leeg: de huidige lokale sleutel blijft behouden",
+    "deleteGatewayConfirmation": "De gateway, de subapparaten en al hun statussen verwijderen? De gateway wordt opnieuw toegevoegd door zijn UDP-broadcast of een cloudsynchronisatie, de subapparaten alleen door een cloudsynchronisatie.",
+    "cloudNotLoggedIn": "De adapter is (nog) niet aangemeld bij de app-cloud. Als het aanmelden is mislukt, toont het logboek waarom."
 }

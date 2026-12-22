@@ -350,5 +350,8 @@
     "Water shortage": "Brak wody",
     "Weather delay": "Opóźnienie pogodowe",
     "Working days": "Dni robocze",
-    "Working state": "Stan pracy"
+    "Working state": "Stan pracy",
+    "localKeyKeepHelp": "Puste: obecny klucz lokalny zostaje zachowany",
+    "deleteGatewayConfirmation": "Usunąć bramkę, jej urządzenia podrzędne i wszystkie ich stany? Bramka zostanie dodana ponownie przez jej rozgłoszenie UDP lub synchronizację z chmurą, urządzenia podrzędne tylko przez synchronizację z chmurą.",
+    "cloudNotLoggedIn": "Adapter nie jest (jeszcze) zalogowany w chmurze aplikacji. Jeśli logowanie się nie powiodło, dziennik pokazuje dlaczego."
 }

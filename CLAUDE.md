@@ -37,6 +37,7 @@ There is deliberately **no `prepare` script** — `npm ci`/`npm install` does no
 | `src/lib/enhanced_logic.ts` | additional states calculated from datapoints (RGB/HSV colours, phase/AC/DC data, bitmaps, ...) |
 | `src/lib/color_tools.ts` | RGB/HSL/HSV conversion for the enhanced colour states |
 | `src/lib/appcloud.ts` | `AppCloud` - the Tuya app cloud client (login, locations, devices, schemas, scenes, groups, IR codes, set) |
+| `src/lib/redact.ts` | `stringifyRedacted()` - `JSON.stringify()` for logs that masks local keys, credentials, tokens and session IDs |
 | `src/lib/gotNoRetry.ts` | replaces the `got` 11 instance of `@tuyapi/cloud` by one without retries (its retries crash Node.js 24, #760); imported by `appcloud.ts` before `@tuyapi/cloud` |
 | `src/lib/deviceManager.ts` | `TuyaDeviceManagement` - the device manager (`@iobroker/dm-utils`) |
 | `src/lib/dpLabels.ts` | names of well known datapoint codes, enhanced states and bitmap bits for the device manager (English text = key in `admin/i18n`) |
@@ -57,10 +58,10 @@ The rarely used modules (`appcloud`, the IoT platform clients, `qrcode`, `http-m
 
 ### Device life cycle
 
-- `onReady()` normalizes the config (the old HTML admin stored numbers as strings), then calls `initDevice()` for every existing device object (except `groups.*`), using its `native` as device data. When all are done, `initDone()` starts the UDP discovery, subscribes all states and — with stored cloud credentials — runs the cloud sync, scenes and device groups.
+- `onReady()` sets `storeCloudCredentials` once for installations of the old HTML admin that have stored credentials (this restarts the adapter), normalizes the config (the old HTML admin stored numbers as strings), then calls `initDevice()` for every existing device object (except `groups.*`), using its `native` as device data. When all are done, `initDone()` starts the UDP discovery, subscribes all states and — with stored cloud credentials — runs the cloud sync, scenes and device groups.
 - `initDevice()` merges the new data into `knownDevices[id]` (deep `extend`), resolves the schema (`native.schema` from the device, else `lib/schema.json` / schemas learned from the cloud by product key), creates the objects and finally calls `connectDevice()`.
-- `connectDevice()` creates the tuyapi device. Devices without IP wait for an encrypted UDP broadcast (`checkDiscoveredEncryptedDevices()`, tried with the default UDP key and the local key). Sub devices of gateways (`meshId`) have no own connection; their data comes via the parent with `cid`, mapped by `nodeToDeviceMap`.
-- `pollDevice()` polls locally (`get`, or `refresh`/`set` for devices that answer `json obj data unvalid`). Devices that are not connected locally are polled via the cloud (`updateValuesFromCloud()`, only with `cloudPollingWhenNotConnected`) or updated via MQTT.
+- `connectDevice()` creates the tuyapi device. Devices without IP wait for an encrypted UDP broadcast (`checkDiscoveredEncryptedDevices()`, tried with the default UDP key and the local key). A device without protocol version takes the version of a UDP broadcast stored for its IP (`takeVersionFromStoredBroadcast()`). A local key that tuyapi refuses (not 16 characters) only logs an error. Sub devices of gateways (`meshId`) have no own connection; their data comes via the parent with `cid`, mapped by `nodeToDeviceMap`.
+- `pollDevice()` polls locally (`get`, or `refresh`/`set` for devices that answer `json obj data unvalid`). The local polling chain stops while the (parent) device is disconnected; its `connected` event starts it again for the device and its sub devices. Devices that are not connected locally are polled via the cloud (`updateValuesFromCloud()`, only with `cloudPollingWhenNotConnected`) or updated via MQTT.
 - Writes go through `sendLocallyOrCloud()`: locally if connected, else via the app cloud.
 - Values are converted by `valueHandler[stateId]` (scale, enum states, base64, half-degree datapoints) and fan out to the enhanced states via `enhancedValueHandler[stateId]` (`setDatapointValue()`).
 
@@ -99,7 +100,7 @@ The dialog uses own commands, handled in `onMessage()` before the legacy ones:
 
 - `adminGetDeviceInfo` (`textSendTo`) → translated `StatusInfo` text, read by the backend from `admin/i18n/<lang>.json`.
 - `adminCloudSync` (button) → one time cloud sync. The ws connection of admin answers by itself after 30 s, so the adapter answers `cloudSyncRunning` after 25 s and the sync goes on in the background.
-- `adminStartProxy` (`imageSendTo`) → starts the proxy and answers with the QR code (data URL) of the certificate.
+- `adminStartProxy` (`imageSendTo`) → starts the proxy and answers with the QR code (data URL) of the certificate, or an empty string if the QR code cannot be created.
 - `adminGetProxyResult` (button) → answers at once with the proxy result or an error key, and stops the proxy 10 s after a result.
 - `adminStopProxy` (button).
 
@@ -114,12 +115,14 @@ Credentials: `cloudUsername`/`cloudPassword` are only stored if `storeCloudCrede
 - Cards: one per device (`tuya.<i>.<devId>`), device group (`groups.<id>`) and scene (`scenes.<id>`), built from the objects of the instance. Datapoints are recognized by `native.code` of their state object (switches, brightness sliders, indicators for power/voltage/current/energy/temperature/humidity, battery); energy meters without `cur_*` use the enhanced `<phase_a>-power/-voltage/-current` states. All `stateId`s are full IDs (the GUI subscribes them).
 - Controls, scene buttons and the details panel write the states **not acknowledged**, so the existing `objectHelper` callbacks do the work (local/cloud write, scene trigger, `noLocalConnection`).
 - Controls of dm-utils cannot ask for a confirmation. The switches of energy meters / circuit breakers (`CIRCUIT_CODES`) are therefore an indicator with `actionId` plus an action that calls `context.showConfirmation()`. In the details, `confirm` works for the `switch` and `button` controls of state items (used for those switches and for `RESET_CODE` datapoints, shown as buttons).
-- Everything else goes through the public methods of the adapter listed in `TuyaDeviceManagerAdapter` (`getDeviceConnectionInfo`, `reconnectDevice`, `readDeviceValues`, `setDeviceConnection`, `removeDevice`, `syncWithAppCloud`, `hasAppCloud`).
-- `removeDevice()` keeps the `knownDevices` entry (stopped, `noLocalConnection`, empty `dpIdList`): the event handlers of the tuyapi device still use it. It also clears the cache of `objectHelper.adapterObjects`, else a device created again (UDP broadcast, cloud sync) would not get its objects.
+- Everything else goes through the public methods of the adapter listed in `TuyaDeviceManagerAdapter` (`getDeviceConnectionInfo`, `reconnectDevice`, `readDeviceValues`, `setDeviceConnection`, `removeDevice`, `syncWithAppCloud`, `hasAppCloud`, `hasCloudCredentials`).
+- `removeDevice()` also deletes the sub devices of a gateway (from `knownDevices` and from the objects) and the stored UDP broadcast of the IP, so an encrypted device is created again by its next broadcast. It keeps the `knownDevices` entry (stopped, `noLocalConnection`, empty `dpIdList`): the event handlers of the tuyapi device still use it. It also clears the cache of `objectHelper.adapterObjects`, else a device created again (UDP broadcast, cloud sync) would not get its objects.
 - No rename action: the names come from the cloud sync.
 
 ### Misc conventions
 
+- Objects that may contain secrets (device data, cloud answers, sendTo messages) are logged with `stringifyRedacted()`, never with `JSON.stringify()`.
+- The connection settings of the device manager never send the local key to the browser: an empty key field keeps the stored key, a new key must have 16 characters.
 - Always use `this.setTimeout` / `this.setInterval` / `this.delay` (adapter-core, auto-cleared on unload), never the globals. The only exception is the 3 s delayed `callback` in `onUnload()`: adapter-core refuses timers while unloading.
 - `TuyaOpenMQ` gets `this.delay` injected for its 2 h reconnect loop.
 - `connected` is a property of the adapter class — the state of `info.connection` is kept in `connectionState`.

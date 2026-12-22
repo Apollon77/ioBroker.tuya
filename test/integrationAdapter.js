@@ -1,8 +1,32 @@
 'use strict';
 
 const assert = require('node:assert');
+const dgram = require('node:dgram');
 const path = require('node:path');
 const { tests } = require('@iobroker/testing');
+
+/**
+ * true if another socket (the adapter's UDP discovery, started by `initDone()`) is bound to the UDP port.
+ * The probe holds the port for a moment, so it waits first: the adapter binds only once and gives up if the port is taken.
+ */
+async function isUdpPortInUse(port) {
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    return new Promise(resolve => {
+        const socket = dgram.createSocket('udp4');
+        socket.once('error', () => resolve(true));
+        socket.bind(port, () => socket.close(() => resolve(false)));
+    });
+}
+
+async function waitFor(check, what) {
+    for (let i = 0; i < 50; i++) {
+        if (await check()) {
+            return;
+        }
+        await new Promise(resolve => setTimeout(resolve, 200));
+    }
+    assert.fail(`Timeout waiting for ${what}`);
+}
 
 // Start a real js-controller and this adapter - See https://github.com/ioBroker/testing for details
 tests.integration(path.join(__dirname, '..'), {
@@ -208,5 +232,174 @@ tests.integration(path.join(__dirname, '..'), {
                 })();
             }).timeout(60000);
         });
+
+        suite('Test invalid local key, connection settings and gateway deletion', getHarness => {
+            it('adapter should survive an invalid local key, hide the key and delete sub devices with the gateway', () => {
+                const harness = getHarness();
+                const sendTo = (command, message) =>
+                    new Promise(resolve => harness.sendTo('tuya.0', command, message, resp => resolve(resp)));
+                const badKeyId = 'testbadkey0001';
+                const gatewayId = 'testgateway001';
+                const subDeviceId = 'testsubdev0001';
+                const schema = [{ id: 1, code: 'switch_1', mode: 'rw', type: 'obj', property: { type: 'bool' } }];
+
+                return (async () => {
+                    // with an IP the tuyapi device is created at once, and tuyapi throws for this key
+                    await harness.objects.setObjectAsync(`tuya.0.${badKeyId}`, {
+                        type: 'device',
+                        common: { name: 'Bad key' },
+                        native: {
+                            devId: badKeyId,
+                            name: 'Bad key',
+                            ip: '127.0.0.1',
+                            localKey: 'short',
+                            version: '3.3',
+                            schema,
+                        },
+                    });
+                    await harness.objects.setObjectAsync(`tuya.0.${gatewayId}`, {
+                        type: 'device',
+                        common: { name: 'Gateway' },
+                        native: {
+                            devId: gatewayId,
+                            name: 'Gateway',
+                            localKey: '0123456789abcdef',
+                            version: '3.3',
+                            schema,
+                        },
+                    });
+                    await harness.objects.setObjectAsync(`tuya.0.${subDeviceId}`, {
+                        type: 'device',
+                        common: { name: 'Sub device' },
+                        native: { devId: subDeviceId, name: 'Sub device', meshId: gatewayId, cid: 'sub1', schema },
+                    });
+                    await harness.startAdapterAndWait();
+                    await waitFor(
+                        async () => !!(await harness.objects.getObjectAsync(`tuya.0.${subDeviceId}.1`)),
+                        'the states of the sub device',
+                    );
+                    // the initialization of all devices finished, also of the one with the invalid key
+                    await waitFor(() => isUdpPortInUse(6666), 'the UDP discovery');
+                    assert.ok(harness.isAdapterRunning(), 'adapter stopped because of the invalid local key');
+
+                    const list = await sendTo('dm:loadDevices', null);
+                    for (const id of [badKeyId, gatewayId, subDeviceId]) {
+                        assert.ok(
+                            list.add.some(device => device.id === id),
+                            id,
+                        );
+                    }
+                    const gatewayCard = list.add.find(device => device.id === gatewayId);
+                    const deleteAction = gatewayCard.actions.find(action => action.id === 'delete');
+                    assert.ok(deleteAction.confirmation.en.includes('sub devices'), JSON.stringify(deleteAction));
+
+                    // "Connect again" reports the invalid key instead of a success
+                    let reconnect = await sendTo('dm:deviceAction', { deviceId: badKeyId, actionId: 'reconnect' });
+                    assert.strictEqual(reconnect.type, 'message', JSON.stringify(reconnect));
+                    assert.ok(reconnect.message.includes('16'), JSON.stringify(reconnect));
+                    reconnect = await sendTo('dm:actionProgress', { origin: reconnect.origin });
+                    assert.strictEqual(reconnect.type, 'result', JSON.stringify(reconnect));
+
+                    // the form does not contain the local key
+                    let answer = await sendTo('dm:deviceAction', { deviceId: gatewayId, actionId: 'settings' });
+                    assert.strictEqual(answer.type, 'form', JSON.stringify(answer));
+                    assert.strictEqual(answer.form.data.localKey, '');
+                    // a key with the wrong length is refused and not stored
+                    answer = await sendTo('dm:actionProgress', {
+                        origin: answer.origin,
+                        data: { noLocalConnection: false, ip: '', version: '3.3', localKey: 'tooshort' },
+                    });
+                    assert.strictEqual(answer.type, 'message', JSON.stringify(answer));
+                    assert.ok(answer.message.includes('16'), JSON.stringify(answer));
+                    await sendTo('dm:actionProgress', { origin: answer.origin });
+                    let gateway = await harness.objects.getObjectAsync(`tuya.0.${gatewayId}`);
+                    assert.strictEqual(gateway.native.localKey, '0123456789abcdef');
+
+                    // an empty key field keeps the stored key
+                    answer = await sendTo('dm:deviceAction', { deviceId: gatewayId, actionId: 'settings' });
+                    assert.strictEqual(answer.type, 'form', JSON.stringify(answer));
+                    answer = await sendTo('dm:actionProgress', {
+                        origin: answer.origin,
+                        data: { noLocalConnection: false, ip: '127.0.0.2', version: '3.3', localKey: '' },
+                    });
+                    assert.strictEqual(answer.type, 'message', JSON.stringify(answer));
+                    assert.strictEqual(answer.message.en, 'Settings saved', JSON.stringify(answer));
+                    await sendTo('dm:actionProgress', { origin: answer.origin });
+                    gateway = await harness.objects.getObjectAsync(`tuya.0.${gatewayId}`);
+                    assert.strictEqual(gateway.native.ip, '127.0.0.2');
+                    assert.strictEqual(gateway.native.localKey, '0123456789abcdef');
+
+                    answer = await sendTo('dm:deviceAction', { deviceId: gatewayId, actionId: 'delete' });
+                    assert.strictEqual(answer.type, 'result', JSON.stringify(answer));
+                    assert.strictEqual(await harness.objects.getObjectAsync(`tuya.0.${gatewayId}`), null);
+                    assert.strictEqual(await harness.objects.getObjectAsync(`tuya.0.${subDeviceId}`), null);
+                    assert.strictEqual(await harness.objects.getObjectAsync(`tuya.0.${subDeviceId}.1`), null);
+                    assert.ok(harness.isAdapterRunning());
+                })();
+            }).timeout(60000);
+        });
+
+        suite('Test installation with device groups only', getHarness => {
+            it('initialization should finish when all device objects are device groups', () => {
+                const harness = getHarness();
+                return (async () => {
+                    await harness.objects.setObjectAsync('tuya.0.groups.1', {
+                        type: 'device',
+                        common: { name: 'Group' },
+                        native: { id: 1, name: 'Group' },
+                    });
+                    await harness.startAdapterAndWait();
+                    await waitFor(() => isUdpPortInUse(6666), 'the UDP discovery');
+                })();
+            }).timeout(60000);
+        });
+
+        suite('Test settings of the old admin dialog', getHarness => {
+            it('stored cloud credentials should set storeCloudCredentials', () => {
+                const harness = getHarness();
+                return (async () => {
+                    // the flag is set and the adapter waits for its restart, so it does not log in
+                    await harness.changeAdapterConfig('tuya', {
+                        native: {
+                            cloudUsername: 'user@example.com',
+                            cloudPassword: 'secret',
+                            storeCloudCredentials: false,
+                        },
+                    });
+                    await harness.startAdapterAndWait();
+                    await waitFor(
+                        async () =>
+                            (await harness.objects.getObjectAsync('system.adapter.tuya.0')).native
+                                .storeCloudCredentials === true,
+                        'storeCloudCredentials',
+                    );
+                })();
+            }).timeout(60000);
+        });
     },
+});
+
+describe('stringifyRedacted()', () => {
+    const { stringifyRedacted } = require('../build/lib/redact');
+
+    it('should replace secrets at any depth and keep the other values', () => {
+        const text = stringifyRedacted({
+            devId: 'abc',
+            localKey: '0123456789abcdef',
+            cloudPassword: 'secret',
+            list: [{ localKey: 'fedcba9876543210', name: 'plug' }],
+            headers: { access_token: 'token', client_id: 'id', t: '1700000000000' },
+            bizData: { devId: 'abc', token: 'IsQlk3pa' },
+            empty: { localKey: '' },
+        });
+        assert.deepStrictEqual(JSON.parse(text), {
+            devId: 'abc',
+            localKey: '***',
+            cloudPassword: '***',
+            list: [{ localKey: '***', name: 'plug' }],
+            headers: { access_token: '***', client_id: '***', t: '1700000000000' },
+            bizData: { devId: 'abc', token: '***' },
+            empty: { localKey: '' },
+        });
+    });
 });

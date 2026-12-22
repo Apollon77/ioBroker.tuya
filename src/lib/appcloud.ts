@@ -32,8 +32,8 @@ type RequestOptions = Parameters<Cloud['request']>[0];
 /**
  * Client for the API of the Tuya mobile apps (Smart Life, Tuya Smart, Ledvance, Sylvania).
  *
- * Every request renews the session once if it is invalid. All other errors are swallowed and the request
- * resolves with `undefined` - the callers have always relied on this.
+ * Every request renews the session once if it is invalid; a failed renewal rejects. All other errors are swallowed
+ * and the request resolves with `undefined` - the callers have always relied on this.
  */
 export class AppCloud {
     public readonly cloudApi: Cloud;
@@ -135,14 +135,14 @@ export class AppCloud {
         }
     }
 
-    /** Sends a request, renews the session once if it is invalid and resolves with `undefined` on any other error */
-    private async request<T>(options: RequestOptions): Promise<T | undefined> {
+    /** Sends a request, renews the session once if it is invalid (rejects if that fails) and resolves with `undefined` on any other error */
+    private async request<T>(options: RequestOptions, sessionRenewed = false): Promise<T | undefined> {
         try {
             return (await this.cloudApi.request(options)) as T;
         } catch (e) {
-            if (e?.code === 'USER_SESSION_INVALID') {
+            if (e?.code === 'USER_SESSION_INVALID' && !sessionRenewed) {
                 await this.login(true);
-                return this.request<T>(options);
+                return this.request<T>(options, true);
             }
         }
         return undefined;

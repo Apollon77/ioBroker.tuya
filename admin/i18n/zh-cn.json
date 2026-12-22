@@ -350,5 +350,8 @@
     "Water shortage": "缺水",
     "Weather delay": "天气延时",
     "Working days": "工作日",
-    "Working state": "工作状态"
+    "Working state": "工作状态",
+    "localKeyKeepHelp": "留空：保留当前的本地密钥",
+    "deleteGatewayConfirmation": "删除网关、其子设备及其所有状态？网关会通过其 UDP 广播或云同步重新添加，子设备只能通过云同步重新添加。",
+    "cloudNotLoggedIn": "适配器（尚）未登录应用云。如果登录失败，日志中会显示原因。"
 }

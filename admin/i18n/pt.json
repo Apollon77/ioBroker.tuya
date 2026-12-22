@@ -350,5 +350,8 @@
     "Water shortage": "Falta de água",
     "Weather delay": "Atraso por clima",
     "Working days": "Dias úteis",
-    "Working state": "Estado de funcionamento"
+    "Working state": "Estado de funcionamento",
+    "localKeyKeepHelp": "Vazio: a chave local atual é mantida",
+    "deleteGatewayConfirmation": "Excluir o gateway, os seus subdispositivos e todos os seus estados? O gateway é adicionado novamente pelo seu broadcast UDP ou por uma sincronização com a nuvem, os subdispositivos apenas por uma sincronização com a nuvem.",
+    "cloudNotLoggedIn": "O adaptador (ainda) não está conectado à nuvem do app. Se o login falhou, o log mostra o motivo."
 }

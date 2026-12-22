@@ -350,5 +350,8 @@
     "Water shortage": "Manque d'eau",
     "Weather delay": "Report météo",
     "Working days": "Jours ouvrés",
-    "Working state": "État de fonctionnement"
+    "Working state": "État de fonctionnement",
+    "localKeyKeepHelp": "Vide : la clé locale actuelle est conservée",
+    "deleteGatewayConfirmation": "Supprimer la passerelle, ses sous-appareils et tous leurs états ? La passerelle est ajoutée à nouveau par son broadcast UDP ou une synchronisation cloud, les sous-appareils uniquement par une synchronisation cloud.",
+    "cloudNotLoggedIn": "L'adaptateur n'est pas (encore) connecté au cloud de l'application. Si la connexion a échoué, le journal indique pourquoi."
 }
