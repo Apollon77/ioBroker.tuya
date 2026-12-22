@@ -214,7 +214,6 @@ Send the log with reference to the generated GitHub issue to iobroker@fischer-ka
 * (@GermanBluefox) Battery powered devices that only report "online" via the IoT platform MQTT get their values from the app cloud
 * (@GermanBluefox) Added the device manager: cards for the devices, device groups and scenes with switches, values and actions (read values, connect again, connection settings, delete) and a cloud sync
 * (@GermanBluefox) The used UDP ports 6666 and 6667 are reported to js-controller 8, which lists them for the host; if a port is already in use, the log names the instance that holds it, if that instance reported the port
-* (@GermanBluefox) Updated the dependencies, removed unused ones, older changelog entries moved to CHANGELOG_OLD.md
 * (@Apollon77) More schema information were added/updated
 * (@Apollon77) Updated tuyapi to 7.7.2: requests to devices that do not answer time out after 5 seconds instead of waiting forever
 * (@Apollon77) Fixed the crash at every start when a device has a local key that is not 16 characters long
