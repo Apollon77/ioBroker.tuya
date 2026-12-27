@@ -49,7 +49,7 @@
     "@alcalzone/release-script-plugin-manual-review": "^5.2.0",
     "@iobroker/adapter-dev": "^2.0.0",
     "@iobroker/dev-server": "^0.9.2",
-    "@iobroker/eslint-config": "^2.3.4",
+    "@iobroker/ox-config": "^0.1.0",
     "@iobroker/testing": "^6.3.6",
     "@iobroker/types": "^8.0.2",
     "@tsconfig/node22": "^22.0.8",
@@ -58,8 +58,7 @@
     "@types/finalhandler": "^1.2.4",
     "@types/node": "^22.20.8",
     "@types/qrcode": "^1.5.6",
-    "@types/serve-static": "^2.2.0",
-    "typescript": "~6.0.3"
+    "@types/serve-static": "^2.2.0"
   },
   "main": "build/main.js",
   "files": [
@@ -73,7 +72,8 @@
     "build": "tsc -p tsconfig.build.json",
     "watch": "tsc -p tsconfig.build.json --watch",
     "check": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint -c eslint.config.mjs",
+    "lint": "oxlint && oxfmt --check",
+    "format": "oxfmt",
     "test:package": "mocha test/packageFiles --exit",
     "test:integration": "mocha test/integrationAdapter --exit",
     "test": "npm run test:package",
