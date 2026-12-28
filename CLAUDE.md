@@ -14,8 +14,8 @@ TypeScript (CommonJS output). Sources live in `src/`, the published/runnable cod
 npm run build                             # tsc -p tsconfig.build.json  -> build/
 npm run watch                             # same in watch mode
 npm run check                             # type check only (tsconfig.json, noEmit)
-npm run lint                              # eslint (@iobroker/eslint-config, flat config)
-npx eslint -c eslint.config.mjs --fix src # autofix + prettier formatting
+npm run lint                              # Oxlint and Oxfmt check (@iobroker/ox-config)
+npx oxlint --fix && npm run format        # autofix + formatting
 
 npm run test:package                      # validates package.json / io-package.json / admin JSON (fast)
 npm run test:integration                  # starts a real js-controller + adapter instance, tests sendTo and the device manager
