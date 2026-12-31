@@ -68,7 +68,7 @@
     "Decoded": "Zdekodowane",
     "Default countdown": "Domyślne odliczanie",
     "Delete device": "Usuń urządzenie",
-    "deleteDeviceConfirmation": "Usunąć urządzenie wraz ze wszystkimi jego punktami danych i ustawieniami lokalnymi? Urządzenia, które nadal są na koncie aplikacji lub wysyłają rozgłoszenia UDP, zostaną utworzone ponownie.",
+    "deleteDeviceConfirmation": "Usunąć urządzenie wraz ze wszystkimi jego punktami danych? Urządzenia, które nadal są na koncie aplikacji lub wysyłają rozgłoszenia UDP, zostaną utworzone ponownie.",
     "Device groups": "Grupy urządzeń",
     "Device ID": "ID urządzenia",
     "Device info": "Informacje o urządzeniu",
@@ -118,7 +118,7 @@
     "Frequency": "Częstotliwość",
     "Frost protection": "Ochrona przed zamarzaniem",
     "Gateway": "Bramka",
-    "generalDescription": "Ten adapter steruje urządzeniami Tuya w sieci lokalnej. Lokalne aktualizacje w czasie rzeczywistym i lokalne sterowanie wymagają Local Key urządzeń z Tuya Cloud: pobranych jednorazowo lub przy każdym uruchomieniu z zapisanymi danymi logowania aplikacji Tuya. Tylko z zapisanymi danymi logowania można odpytywać i sterować przez Tuya Cloud urządzeniami bez połączenia lokalnego. Obie opcje są dostępne na karcie „Tuya Cloud i synchronizacja”.",
+    "generalDescription": "Ten adapter steruje urządzeniami Tuya w sieci lokalnej. Lokalne aktualizacje w czasie rzeczywistym i lokalne sterowanie wymagają Local Key każdego urządzenia. Local Key pochodzą z Tuya Cloud (jednorazowo lub przy każdym uruchomieniu z zapisanymi danymi logowania aplikacji Tuya), z synchronizacji przez proxy albo są wpisywane w menedżerze urządzeń w sekcji „Ustawienia połączenia” urządzenia. Tylko z zapisanymi danymi logowania można przez Tuya Cloud odpytywać urządzenia bez połączenia lokalnego i sterować nimi. Opcje chmury znajdują się na karcie „Tuya Cloud i synchronizacja”.",
     "Humidity": "Wilgotność",
     "Humidity alarm": "Alarm wilgotności",
     "Humidity calibration": "Kalibracja wilgotności",
@@ -352,6 +352,6 @@
     "Working days": "Dni robocze",
     "Working state": "Stan pracy",
     "localKeyKeepHelp": "Puste: aktualny Local Key zostaje zachowany",
-    "deleteGatewayConfirmation": "Usunąć bramkę i jej urządzenia podrzędne wraz ze wszystkimi ich punktami danych i ustawieniami lokalnymi? Bramka zostanie utworzona ponownie przez swoje rozgłoszenie UDP lub synchronizację z chmurą, urządzenia podrzędne tylko przez synchronizację z chmurą.",
+    "deleteGatewayConfirmation": "Usunąć bramkę i jej urządzenia podrzędne wraz ze wszystkimi ich punktami danych? Bramka zostanie utworzona ponownie przez swoje rozgłoszenie UDP lub synchronizację z chmurą, urządzenia podrzędne tylko przez synchronizację z chmurą.",
     "cloudNotLoggedIn": "Adapter nie jest (jeszcze) zalogowany do chmury aplikacji. Jeśli logowanie się nie powiodło, przyczyna jest podana w dzienniku."
 }

@@ -68,7 +68,7 @@
     "Decoded": "Decodificado",
     "Default countdown": "Cuenta atrás predeterminada",
     "Delete device": "Eliminar dispositivo",
-    "deleteDeviceConfirmation": "¿Eliminar el dispositivo con todos sus puntos de datos y ajustes locales? Los dispositivos que siguen en la cuenta de la app o envían broadcasts UDP se vuelven a crear.",
+    "deleteDeviceConfirmation": "¿Eliminar el dispositivo con todos sus puntos de datos? Los dispositivos que siguen en la cuenta de la app o envían broadcasts UDP se vuelven a crear.",
     "Device groups": "Grupos de dispositivos",
     "Device ID": "ID del dispositivo",
     "Device info": "Información del dispositivo",
@@ -118,7 +118,7 @@
     "Frequency": "Frecuencia",
     "Frost protection": "Protección antiheladas",
     "Gateway": "Puerta de enlace",
-    "generalDescription": "Con este adaptador, los dispositivos Tuya se controlan en la red local. Las actualizaciones en tiempo real y el control locales necesitan las Local Keys de los dispositivos de Tuya Cloud: obtenidas una sola vez o en cada inicio con las credenciales guardadas de la app Tuya. Solo con credenciales guardadas se pueden consultar y controlar a través de Tuya Cloud los dispositivos sin conexión local. Ambas opciones están disponibles en la pestaña \"Tuya Cloud y sincronización\".",
+    "generalDescription": "Con este adaptador, los dispositivos Tuya se controlan en la red local. Las actualizaciones en tiempo real y el control locales necesitan la Local Key de cada dispositivo. Las Local Keys se obtienen de Tuya Cloud (una sola vez o en cada inicio con las credenciales guardadas de la app Tuya), de la sincronización por proxy, o se introducen en la sección \"Configuración de la conexión\" de un dispositivo en el administrador de dispositivos. Solo con credenciales guardadas se pueden consultar y controlar a través de Tuya Cloud los dispositivos sin conexión local. Las opciones de la nube están en la pestaña \"Tuya Cloud y sincronización\".",
     "Humidity": "Humedad",
     "Humidity alarm": "Alarma de humedad",
     "Humidity calibration": "Calibración de humedad",
@@ -352,6 +352,6 @@
     "Working days": "Días laborables",
     "Working state": "Estado de funcionamiento",
     "localKeyKeepHelp": "Vacío: se mantiene la Local Key actual",
-    "deleteGatewayConfirmation": "¿Eliminar la puerta de enlace y sus subdispositivos con todos sus puntos de datos y ajustes locales? La puerta de enlace se vuelve a crear mediante su broadcast UDP o una sincronización con la nube; los subdispositivos, solo mediante una sincronización con la nube.",
+    "deleteGatewayConfirmation": "¿Eliminar la puerta de enlace y sus subdispositivos con todos sus puntos de datos? La puerta de enlace se vuelve a crear mediante su broadcast UDP o una sincronización con la nube; los subdispositivos, solo mediante una sincronización con la nube.",
     "cloudNotLoggedIn": "El adaptador (todavía) no ha iniciado sesión en la nube de la app. Si el inicio de sesión ha fallado, el registro muestra el motivo."
 }

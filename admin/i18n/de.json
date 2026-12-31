@@ -68,7 +68,7 @@
     "Decoded": "Dekodiert",
     "Default countdown": "Standard-Countdown",
     "Delete device": "Gerät löschen",
-    "deleteDeviceConfirmation": "Das Gerät mit allen Datenpunkten und lokalen Einstellungen löschen? Geräte, die noch im App-Konto sind oder UDP-Broadcasts senden, werden wieder angelegt.",
+    "deleteDeviceConfirmation": "Das Gerät mit allen Datenpunkten löschen? Geräte, die noch im App-Konto sind oder UDP-Broadcasts senden, werden wieder angelegt.",
     "Device groups": "Gerätegruppen",
     "Device ID": "Geräte-ID",
     "Device info": "Geräteinformationen",
@@ -118,7 +118,7 @@
     "Frequency": "Frequenz",
     "Frost protection": "Frostschutz",
     "Gateway": "Gateway",
-    "generalDescription": "Mit diesem Adapter werden Tuya-Geräte im lokalen Netzwerk gesteuert. Für lokale Echtzeit-Aktualisierungen und die lokale Steuerung werden die Local Keys der Geräte aus der Tuya Cloud benötigt: einmalig abgerufen oder bei jedem Start mit gespeicherten Anmeldedaten der Tuya-App. Nur mit gespeicherten Anmeldedaten lassen sich Geräte ohne lokale Verbindung über die Tuya Cloud abfragen und steuern. Beides ist im Reiter „Tuya Cloud & Synchronisierung“ möglich.",
+    "generalDescription": "Mit diesem Adapter werden Tuya-Geräte im lokalen Netzwerk gesteuert. Für lokale Echtzeit-Aktualisierungen und die lokale Steuerung wird der Local Key jedes Geräts benötigt. Die Local Keys kommen aus der Tuya Cloud (einmalig oder bei jedem Start mit gespeicherten Anmeldedaten der Tuya-App), aus der Proxy-Synchronisierung oder werden im Device Manager im Bereich „Verbindungseinstellungen“ eines Geräts eingegeben. Nur mit gespeicherten Anmeldedaten lassen sich Geräte ohne lokale Verbindung über die Tuya Cloud abfragen und steuern. Die Cloud-Optionen stehen im Reiter „Tuya Cloud & Synchronisierung“.",
     "Humidity": "Luftfeuchtigkeit",
     "Humidity alarm": "Feuchtigkeitsalarm",
     "Humidity calibration": "Feuchtigkeitskalibrierung",
@@ -352,6 +352,6 @@
     "Working days": "Werktage",
     "Working state": "Betriebszustand",
     "localKeyKeepHelp": "Leer: Der aktuelle Local Key bleibt erhalten",
-    "deleteGatewayConfirmation": "Das Gateway und seine Untergeräte mit allen Datenpunkten und lokalen Einstellungen löschen? Das Gateway wird durch seinen UDP-Broadcast oder eine Cloud-Synchronisierung wieder angelegt, die Untergeräte nur durch eine Cloud-Synchronisierung.",
+    "deleteGatewayConfirmation": "Das Gateway und seine Untergeräte mit allen Datenpunkten löschen? Das Gateway wird durch seinen UDP-Broadcast oder eine Cloud-Synchronisierung wieder angelegt, die Untergeräte nur durch eine Cloud-Synchronisierung.",
     "cloudNotLoggedIn": "Der Adapter ist (noch) nicht an der App-Cloud angemeldet. Wenn die Anmeldung fehlgeschlagen ist, steht im Log, warum."
 }

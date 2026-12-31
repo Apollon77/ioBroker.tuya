@@ -68,7 +68,7 @@
     "Decoded": "Décodé",
     "Default countdown": "Compte à rebours par défaut",
     "Delete device": "Supprimer l'appareil",
-    "deleteDeviceConfirmation": "Supprimer l'appareil avec tous ses points de données et ses paramètres locaux ? Les appareils qui figurent encore dans le compte de l'application ou qui envoient des broadcasts UDP sont recréés.",
+    "deleteDeviceConfirmation": "Supprimer l'appareil avec tous ses points de données ? Les appareils qui figurent encore dans le compte de l'application ou qui envoient des broadcasts UDP sont recréés.",
     "Device groups": "Groupes d'appareils",
     "Device ID": "ID de l'appareil",
     "Device info": "Informations sur l'appareil",
@@ -118,7 +118,7 @@
     "Frequency": "Fréquence",
     "Frost protection": "Protection antigel",
     "Gateway": "Passerelle",
-    "generalDescription": "Cet adaptateur commande les appareils Tuya dans le réseau local. Les mises à jour et la commande locales en temps réel nécessitent les Local Keys des appareils depuis le Tuya Cloud : récupérées une seule fois, ou à chaque démarrage avec les identifiants enregistrés de l'application Tuya. Seuls des identifiants enregistrés permettent d'interroger et de commander via le Tuya Cloud les appareils sans connexion locale. Les deux sont possibles dans l'onglet « Tuya Cloud & Synchronisation ».",
+    "generalDescription": "Cet adaptateur commande les appareils Tuya dans le réseau local. Les mises à jour et la commande locales en temps réel nécessitent la Local Key de chaque appareil. Les Local Keys proviennent du Tuya Cloud (une seule fois, ou à chaque démarrage avec les identifiants enregistrés de l'application Tuya), de la synchronisation par proxy, ou sont saisies dans la section « Paramètres de connexion » d'un appareil dans le gestionnaire d'appareils. Seuls des identifiants enregistrés permettent d'interroger et de commander via le Tuya Cloud les appareils sans connexion locale. Les options cloud se trouvent dans l'onglet « Tuya Cloud & Synchronisation ».",
     "Humidity": "Humidité",
     "Humidity alarm": "Alarme d'humidité",
     "Humidity calibration": "Étalonnage de l'humidité",
@@ -352,6 +352,6 @@
     "Working days": "Jours ouvrés",
     "Working state": "État de fonctionnement",
     "localKeyKeepHelp": "Vide : la Local Key actuelle est conservée",
-    "deleteGatewayConfirmation": "Supprimer la passerelle et ses sous-appareils avec tous leurs points de données et paramètres locaux ? La passerelle est recréée par son broadcast UDP ou par une synchronisation avec le cloud, les sous-appareils uniquement par une synchronisation avec le cloud.",
+    "deleteGatewayConfirmation": "Supprimer la passerelle et ses sous-appareils avec tous leurs points de données ? La passerelle est recréée par son broadcast UDP ou par une synchronisation avec le cloud, les sous-appareils uniquement par une synchronisation avec le cloud.",
     "cloudNotLoggedIn": "L'adaptateur n'est pas (encore) connecté au cloud de l'application. Si la connexion a échoué, le journal en indique la raison."
 }

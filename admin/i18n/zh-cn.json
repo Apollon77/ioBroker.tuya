@@ -68,7 +68,7 @@
     "Decoded": "已解码",
     "Default countdown": "默认倒计时",
     "Delete device": "删除设备",
-    "deleteDeviceConfirmation": "删除该设备及其所有数据点和本地设置？仍在 App 账号中或仍发送 UDP 广播的设备会被重新创建。",
+    "deleteDeviceConfirmation": "删除该设备及其所有数据点？仍在 App 账号中或仍发送 UDP 广播的设备会被重新创建。",
     "Device groups": "设备群组",
     "Device ID": "设备 ID",
     "Device info": "设备信息",
@@ -118,7 +118,7 @@
     "Frequency": "频率",
     "Frost protection": "防冻",
     "Gateway": "网关",
-    "generalDescription": "本适配器在局域网中控制 Tuya 设备。本地实时更新和本地控制需要从 Tuya Cloud 获取设备的本地密钥：只获取一次，或者保存 Tuya App 的登录凭据后在每次启动时获取。只有保存了登录凭据，才能通过 Tuya Cloud 查询和控制没有本地连接的设备。两者均可在“Tuya Cloud 与同步”标签页中完成。",
+    "generalDescription": "本适配器在局域网中控制 Tuya 设备。本地实时更新和本地控制需要每台设备的本地密钥。本地密钥可以从 Tuya Cloud 获取（只获取一次，或者保存 Tuya App 的登录凭据后在每次启动时获取），也可以通过代理同步获取，或者在设备管理器中设备的“连接设置”里输入。只有保存了登录凭据，才能通过 Tuya Cloud 查询和控制没有本地连接的设备。云相关选项位于“Tuya Cloud 与同步”标签页。",
     "Humidity": "湿度",
     "Humidity alarm": "湿度报警",
     "Humidity calibration": "湿度校准",
@@ -352,6 +352,6 @@
     "Working days": "工作日",
     "Working state": "工作状态",
     "localKeyKeepHelp": "留空：保留当前的本地密钥",
-    "deleteGatewayConfirmation": "删除该网关及其子设备，以及它们的所有数据点和本地设置？网关会通过其 UDP 广播或云同步重新添加，子设备只能通过云同步重新添加。",
+    "deleteGatewayConfirmation": "删除该网关及其子设备，以及它们的所有数据点？网关会通过其 UDP 广播或云同步重新添加，子设备只能通过云同步重新添加。",
     "cloudNotLoggedIn": "适配器尚未登录 App 云。如果登录失败，日志中会说明原因。"
 }

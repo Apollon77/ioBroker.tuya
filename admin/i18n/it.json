@@ -68,7 +68,7 @@
     "Decoded": "Decodificato",
     "Default countdown": "Conto alla rovescia predefinito",
     "Delete device": "Elimina dispositivo",
-    "deleteDeviceConfirmation": "Eliminare il dispositivo con tutti i suoi punti dati e le impostazioni locali? I dispositivi ancora presenti nell'account dell'app o che inviano broadcast UDP vengono creati di nuovo.",
+    "deleteDeviceConfirmation": "Eliminare il dispositivo con tutti i suoi punti dati? I dispositivi ancora presenti nell'account dell'app o che inviano broadcast UDP vengono creati di nuovo.",
     "Device groups": "Gruppi di dispositivi",
     "Device ID": "ID dispositivo",
     "Device info": "Informazioni sul dispositivo",
@@ -118,7 +118,7 @@
     "Frequency": "Frequenza",
     "Frost protection": "Protezione antigelo",
     "Gateway": "Gateway",
-    "generalDescription": "Con questo adattatore i dispositivi Tuya vengono controllati nella rete locale. Gli aggiornamenti in tempo reale e il controllo locali richiedono i Local Key dei dispositivi da Tuya Cloud: recuperati una sola volta oppure a ogni avvio con le credenziali di accesso salvate dell'app Tuya. Solo con le credenziali salvate i dispositivi senza connessione locale possono essere interrogati e controllati tramite Tuya Cloud. Entrambe le cose sono possibili nella scheda \"Tuya Cloud e sincronizzazione\".",
+    "generalDescription": "Con questo adattatore i dispositivi Tuya vengono controllati nella rete locale. Gli aggiornamenti in tempo reale e il controllo locali richiedono il Local Key di ogni dispositivo. I Local Key provengono da Tuya Cloud (una sola volta oppure a ogni avvio con le credenziali di accesso salvate dell'app Tuya), dalla sincronizzazione tramite proxy, oppure vengono inseriti nella sezione \"Impostazioni di connessione\" di un dispositivo nel gestore dispositivi. Solo con le credenziali salvate i dispositivi senza connessione locale possono essere interrogati e controllati tramite Tuya Cloud. Le opzioni cloud si trovano nella scheda \"Tuya Cloud e sincronizzazione\".",
     "Humidity": "Umidità",
     "Humidity alarm": "Allarme umidità",
     "Humidity calibration": "Calibrazione umidità",
@@ -352,6 +352,6 @@
     "Working days": "Giorni lavorativi",
     "Working state": "Stato di funzionamento",
     "localKeyKeepHelp": "Vuoto: il Local Key attuale viene mantenuto",
-    "deleteGatewayConfirmation": "Eliminare il gateway e i suoi sottodispositivi con tutti i loro punti dati e le impostazioni locali? Il gateway viene creato di nuovo tramite il suo broadcast UDP o una sincronizzazione cloud, i sottodispositivi solo tramite una sincronizzazione cloud.",
+    "deleteGatewayConfirmation": "Eliminare il gateway e i suoi sottodispositivi con tutti i loro punti dati? Il gateway viene creato di nuovo tramite il suo broadcast UDP o una sincronizzazione cloud, i sottodispositivi solo tramite una sincronizzazione cloud.",
     "cloudNotLoggedIn": "L'adattatore non ha (ancora) effettuato l'accesso al cloud dell'app. Se l'accesso non è riuscito, il motivo è indicato nel log."
 }

@@ -68,7 +68,7 @@
     "Decoded": "Gedecodeerd",
     "Default countdown": "Standaard aftelduur",
     "Delete device": "Apparaat verwijderen",
-    "deleteDeviceConfirmation": "Het apparaat met al zijn datapunten en lokale instellingen verwijderen? Apparaten die nog in het app-account staan of UDP-broadcasts versturen, worden opnieuw aangemaakt.",
+    "deleteDeviceConfirmation": "Het apparaat met al zijn datapunten verwijderen? Apparaten die nog in het app-account staan of UDP-broadcasts versturen, worden opnieuw aangemaakt.",
     "Device groups": "Apparaatgroepen",
     "Device ID": "Apparaat-ID",
     "Device info": "Apparaatinformatie",
@@ -118,7 +118,7 @@
     "Frequency": "Frequentie",
     "Frost protection": "Vorstbeveiliging",
     "Gateway": "Gateway",
-    "generalDescription": "Met deze adapter worden Tuya-apparaten in het lokale netwerk bediend. Voor lokale realtime updates en lokale bediening zijn de Local Keys van de apparaten uit de Tuya Cloud nodig: eenmalig opgehaald of bij elke start met opgeslagen inloggegevens van de Tuya-app. Alleen met opgeslagen inloggegevens kunnen apparaten zonder lokale verbinding via de Tuya Cloud worden opgevraagd en bediend. Beide is mogelijk op het tabblad \"Tuya Cloud & synchronisatie\".",
+    "generalDescription": "Met deze adapter worden Tuya-apparaten in het lokale netwerk bediend. Voor lokale realtime updates en lokale bediening is de Local Key van elk apparaat nodig. De Local Keys komen uit de Tuya Cloud (eenmalig of bij elke start met opgeslagen inloggegevens van de Tuya-app), uit de proxysynchronisatie, of worden in de device manager ingevoerd onder \"Verbindingsinstellingen\" van een apparaat. Alleen met opgeslagen inloggegevens kunnen apparaten zonder lokale verbinding via de Tuya Cloud worden opgevraagd en bediend. De cloudopties staan op het tabblad \"Tuya Cloud & synchronisatie\".",
     "Humidity": "Luchtvochtigheid",
     "Humidity alarm": "Vochtigheidsalarm",
     "Humidity calibration": "Vochtigheidskalibratie",
@@ -352,6 +352,6 @@
     "Working days": "Werkdagen",
     "Working state": "Bedrijfsstatus",
     "localKeyKeepHelp": "Leeg: de huidige Local Key blijft behouden",
-    "deleteGatewayConfirmation": "De gateway en zijn subapparaten met al hun datapunten en lokale instellingen verwijderen? De gateway wordt opnieuw aangemaakt door zijn UDP-broadcast of een cloudsynchronisatie, de subapparaten alleen door een cloudsynchronisatie.",
+    "deleteGatewayConfirmation": "De gateway en zijn subapparaten met al hun datapunten verwijderen? De gateway wordt opnieuw aangemaakt door zijn UDP-broadcast of een cloudsynchronisatie, de subapparaten alleen door een cloudsynchronisatie.",
     "cloudNotLoggedIn": "De adapter is (nog) niet aangemeld bij de app-cloud. Als de aanmelding is mislukt, staat in de log waarom."
 }

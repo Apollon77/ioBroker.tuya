@@ -68,7 +68,7 @@
     "Decoded": "Decoded",
     "Default countdown": "Default countdown",
     "Delete device": "Delete device",
-    "deleteDeviceConfirmation": "Delete the device with all its states and local settings? Devices that are still in the app account or send UDP broadcasts are created again.",
+    "deleteDeviceConfirmation": "Delete the device with all its states? Devices that are still in the app account or send UDP broadcasts are created again.",
     "Device groups": "Device groups",
     "Device ID": "Device ID",
     "Device info": "Device info",
@@ -118,7 +118,7 @@
     "Frequency": "Frequency",
     "Frost protection": "Frost protection",
     "Gateway": "Gateway",
-    "generalDescription": "With this adapter, Tuya devices are controlled in the local network. Local real time updates and control need the local keys of the devices from the Tuya Cloud: retrieved once, or at every start with stored login credentials of the Tuya app. Only with stored credentials can devices without a local connection be polled and controlled via the Tuya Cloud. Both are possible in the tab \"Tuya Cloud & Synchronization\".",
+    "generalDescription": "With this adapter, Tuya devices are controlled in the local network. Local real time updates and control need the local key of each device. The local keys come from the Tuya Cloud (once, or at every start with stored login credentials of the Tuya app), from the proxy synchronization, or are entered in the \"Connection settings\" of a device in the device manager. Only with stored credentials can devices without a local connection be polled and controlled via the Tuya Cloud. The cloud options are in the tab \"Tuya Cloud & Synchronization\".",
     "Humidity": "Humidity",
     "Humidity alarm": "Humidity alarm",
     "Humidity calibration": "Humidity calibration",
@@ -352,6 +352,6 @@
     "Working days": "Working days",
     "Working state": "Working state",
     "localKeyKeepHelp": "Empty: The current local key is kept",
-    "deleteGatewayConfirmation": "Delete the gateway and its sub devices with all their states and local settings? The gateway is added again by its UDP broadcast or a cloud sync, the sub devices only by a cloud sync.",
+    "deleteGatewayConfirmation": "Delete the gateway and its sub devices with all their states? The gateway is added again by its UDP broadcast or a cloud sync, the sub devices only by a cloud sync.",
     "cloudNotLoggedIn": "The adapter is not (yet) logged in to the app cloud. If the login failed, the log shows why."
 }
