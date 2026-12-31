@@ -195,6 +195,9 @@ Send the log with reference to the generated GitHub issue to iobroker@fischer-ka
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (@Apollon77) Revised all texts and translations
+
 ### 4.0.0 (2026-12-22)
 * (@GermanBluefox) BREAKING: Node.js 22, js-controller 6.0.11 and admin 7.0.0 are required at least
 * (@GermanBluefox) Fixed the proxy synchronization with http-mitm-proxy 1.x

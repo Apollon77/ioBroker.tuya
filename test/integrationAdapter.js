@@ -78,7 +78,7 @@ tests.integration(path.join(__dirname, '..'), {
                     // translated status text for the JsonConfig dialog
                     const status = await sendTo('adminGetDeviceInfo', { lang: 'en' });
                     assert.strictEqual(typeof status.text, 'string');
-                    assert.ok(status.text.startsWith('Status: 0 devices found in network'), status.text);
+                    assert.ok(status.text.startsWith('Status: 0 known devices, 0 set up for a local connection'), status.text);
                 });
             }).timeout(60000);
         });
