@@ -196,7 +196,7 @@ Send the log with reference to the generated GitHub issue to iobroker@fischer-ka
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
-* (@Apollon77) Revised the texts of the configuration dialog and the device manager, and replaced the machine translations in all languages with reviewed translations
+* (@Apollon77) Revised all texts and translations
 
 ### 4.0.0 (2026-12-22)
 * (@GermanBluefox) BREAKING: Node.js 22, js-controller 6.0.11 and admin 7.0.0 are required at least
