@@ -75,8 +75,9 @@
     "lint": "oxlint && oxfmt --check",
     "format": "oxfmt",
     "test:package": "mocha test/packageFiles --exit",
+    "test:unit": "mocha test/unit --exit",
     "test:integration": "mocha test/integrationAdapter --exit",
-    "test": "npm run test:package",
+    "test": "npm run test:package && npm run test:unit",
     "translate": "translate-adapter -b admin/i18n/en.json",
     "release": "release-script",
     "update-packages": "npx npm-check-updates --upgrade"

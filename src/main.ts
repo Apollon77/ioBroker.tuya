@@ -3084,6 +3084,14 @@ class TuyaAdapter extends utils.Adapter {
             if (known.ip) {
                 delete this.discoveredEncryptedDevices[known.ip];
             }
+            known.localKey = '';
+            known.version = '';
+            known.ip = '';
+            if (known.data) {
+                known.data.localKey = '';
+                known.data.version = '';
+                known.data.ip = '';
+            }
             if (known.meshId && known.cid && this.nodeToDeviceMap[known.meshId]) {
                 delete this.nodeToDeviceMap[known.meshId][known.cid];
             }
